@@ -176,11 +176,8 @@ for idle, working and waiting-for-input states, then clears the report on exit.
 Other terminals are unaffected.
 
 Herdr gets an agent's icon from its local program catalog, not from the state
-report. To show elmee's gray brain mark in the sidebar, install
-`assets/elmee-icon.svg` as `icons/elmee.svg` in Herdr's app directory and add
-`{"programs":{"elmee":{"name":"elmee","icon":"icons/elmee.svg","tint":false}}}`
-to its `programs.json` (by default `~/.config/herdr-app/programs.json`). Restart
-Herdr after adding the entry so its program catalog loads the icon.
+report. See [Herdr Desktop setup](../README.md#herdr-desktop) to add the
+optional sidebar icon.
 
 Type `/` for the live command menu. `Enter` on the start of a name runs the
 highlighted command — or completes it and waits, when it takes an argument —

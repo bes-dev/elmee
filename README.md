@@ -91,6 +91,37 @@ covers sessions, rewinding a conversation and the files with it, the terminal
 interface, background agents and goals; [models and configuration](docs/models.md)
 covers providers, `models.json` and local models.
 
+## Integrations
+
+### Herdr Desktop
+
+Run `elmee` without a prompt in a [Herdr Desktop](https://herdr.dev) terminal
+pane. The interactive TUI appears in Herdr's agent list and reports whether
+it is idle, working, or waiting for your input. No configuration is required
+for agent detection or status updates.
+
+To show the elmee icon in the sidebar:
+
+1. Save [`assets/elmee-icon.svg`](assets/elmee-icon.svg) as
+   `~/.config/herdr-app/icons/elmee.svg`, creating the `icons` directory if needed.
+2. Add the `elmee` entry below to `~/.config/herdr-app/programs.json`. Create
+   the file if it does not exist; otherwise merge the entry into the existing
+   `programs` object without replacing other entries.
+
+   ```json
+   {
+     "programs": {
+       "elmee": {
+         "name": "elmee",
+         "icon": "icons/elmee.svg",
+         "tint": false
+       }
+     }
+   }
+   ```
+
+3. Restart Herdr Desktop to reload its program catalog.
+
 ## Embed it
 
 ```python
