@@ -162,7 +162,6 @@ fn terminal_size() -> (usize, usize) {
 
 async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> Result<()> {
     let mut herdr = herdr::Herdr::new();
-    herdr.sync(app);
     let (term_tx, mut term_rx) = mpsc::unbounded_channel();
     std::thread::spawn(move || {
         while let Ok(event) = crossterm::event::read() {
@@ -173,6 +172,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
     });
     let mut tick = tokio::time::interval(Duration::from_millis(100));
     let mut out = std::io::stdout().lock();
+    herdr.sync(app, &mut out);
     let attention = Attention::from_env();
     let mut was_busy = false;
     let mut turn_started = Instant::now();
@@ -226,7 +226,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
                         area.invalidate();
                     } else {
                         handle_terminal_event(app, &worker, event);
-                        herdr.sync(app);
+                        herdr.sync(app, &mut out);
                     }
                 }
                 dirty = true;
@@ -237,7 +237,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
                 while let Ok(message) = worker.out.try_recv() {
                     dispatch(app, &worker, message);
                 }
-                herdr.sync(app);
+                herdr.sync(app, &mut out);
                 if app.busy != was_busy {
                     was_busy = app.busy;
                     if app.busy {

@@ -168,9 +168,9 @@ title alone. Colours are roles in `~/.elmee/theme.json` or the project's
 `user_bg`, the background behind what you said (`"reset"` for none).
 
 When elmee's interactive terminal UI runs in a [Herdr](https://herdr.dev)
-pane, it reports idle, working and waiting-for-input states to Herdr, keeps the
-current session's resume command up to date, and releases the pane when it
-exits. Outside Herdr, it does nothing.
+Core terminal (`HC_TERMINAL_ID` is set), it sends Herdr Core OSC 7501 reports
+for idle, working and waiting-for-input states, then clears the report on exit.
+Other terminals are unaffected.
 
 Herdr gets an agent's icon from its local program catalog, not from the state
 report. To show elmee's gray brain mark in the sidebar, install
