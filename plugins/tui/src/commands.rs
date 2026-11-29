@@ -327,7 +327,7 @@ fn help_text(app: &App) -> String {
          makes it the same terminal rather than a subshell. (Inside a command file,\n\
          `` !`cmd` `` is the opposite: it runs and its output is spliced into the\n\
          prompt on purpose.)\n\
-         Keys: Enter send · Ctrl+J newline · Up/Down history · Ctrl+R search history\n\
+         Keys: Enter send · Shift+Enter newline (Ctrl+J too) · Up/Down history · Ctrl+R search history\n\
          Esc closes a report like this one · /clear scrolls the screen away\n\
          Tab complete /command or @file · Ctrl+O tool output\n\
          Esc Esc clears the line; on an empty line it stops the turn, and with\n\

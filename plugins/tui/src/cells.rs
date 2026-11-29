@@ -101,16 +101,24 @@ pub(super) fn cell_lines(cell: &Cell, spinner: usize, cwd: &Path, width: usize) 
             // tool's arguments — so a session read as a list of commands with
             // the thinking whispered between them.
             let mark = Style::default().fg(t().accent);
-            let body = Style::default().add_modifier(Modifier::ITALIC);
-            let thought = |line: &str| {
-                Line::from(vec![Span::styled("✻ ".to_owned(), mark), Span::styled(line.to_owned(), body)])
+            // Some providers send successive bold thought summaries without a
+            // separating newline; split their closing/opening markers so each
+            // summary remains readable instead of becoming one run-on line.
+            let readable = text.replace("****", "**\n**");
+            let thought = |mut line: Line| {
+                let mut spans = vec![Span::styled("✻ ".to_owned(), mark)];
+                spans.extend(line.spans.drain(..).map(|mut span| {
+                    span.style.add_modifier = span.style.add_modifier | Modifier::ITALIC;
+                    span
+                }));
+                Line::from(spans)
             };
             let kept: Vec<&str> = match done {
-                true => text.lines().filter(|line| !line.trim().is_empty()).collect(),
+                true => readable.lines().filter(|line| !line.trim().is_empty()).collect(),
                 // The tail while it streams, and the whole of it once it stops.
-                false => text.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect(),
+                false => readable.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect(),
             };
-            kept.into_iter().map(thought).collect()
+            kept.into_iter().flat_map(super::markdown::render).map(thought).collect()
         }
         Cell::Tool { name, arguments, output, ok } => {
             tool_lines(name, arguments, output.as_deref(), *ok, spinner, cwd, width)
@@ -690,5 +698,17 @@ mod tests {
         assert!(gap(Some(&said), &tool()));
         assert!(gap(Some(&tool()), &said));
         assert!(!gap(None, &said), "nothing above the first thing printed");
+    }
+
+    #[test]
+    fn reasoning_formats_markdown_and_splits_adjacent_bold_summaries() {
+        let cell = Cell::Reasoning { text: "**Confirming status****Checking output**".into(), done: true };
+        let lines = cell_lines(&cell, 0, Path::new("/project"), 80);
+        assert_eq!(
+            lines.iter().map(Line::text).collect::<Vec<_>>(),
+            ["✻ Confirming status", "✻ Checking output"]
+        );
+        assert!(lines[0].spans.iter().any(|span| span.content == "Confirming status"
+            && span.style.add_modifier.contains(Modifier::BOLD | Modifier::ITALIC)));
     }
 }

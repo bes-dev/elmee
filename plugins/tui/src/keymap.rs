@@ -90,6 +90,7 @@ pub fn mode(app: &App) -> Mode {
 pub fn resolve(mode: Mode, key: KeyEvent) -> Intent {
     let control = key.modifiers.contains(KeyModifiers::CONTROL);
     let alt = key.modifiers.contains(KeyModifiers::ALT);
+    let shift = key.modifiers.contains(KeyModifiers::SHIFT);
     match mode {
         Mode::Dialog { typing } => match (typing, key.code) {
             (_, KeyCode::Enter) => Intent::DialogSubmit,
@@ -133,6 +134,7 @@ pub fn resolve(mode: Mode, key: KeyEvent) -> Intent {
             KeyCode::Char('c') if control => Intent::Interrupt,
             KeyCode::Char('d') if control => Intent::QuitIfEmpty,
             KeyCode::Esc => Intent::Escape,
+            KeyCode::Enter if shift => Intent::Newline,
             KeyCode::Enter if alt => Intent::Newline,
             KeyCode::Char('j') if control => Intent::Newline,
             KeyCode::Enter => Intent::Submit,
@@ -158,7 +160,7 @@ pub fn hints(mode: Mode) -> &'static str {
         Mode::Editing { searching: true, .. } => "↑↓ move · Enter accept · Esc cancel",
         Mode::Editing { menu_open: true, .. } => "Tab completes · ↑↓ choose · Enter sends the line",
         Mode::Editing { .. } => {
-            "/ commands · Enter sends · Ctrl+J newline · ↑↓ move · Esc Esc clears, or stops the turn"
+            "/ commands · Enter sends · Shift+Enter newline · Ctrl+J also works · ↑↓ move · Esc Esc clears, or stops the turn"
         }
     }
 }
@@ -198,6 +200,17 @@ mod tests {
         let plain = KeyModifiers::NONE;
         assert_eq!(resolve(Mode::Dialog { typing: true }, press(KeyCode::Char('x'), plain)), Intent::Edit);
         assert_eq!(resolve(Mode::Dialog { typing: false }, press(KeyCode::Char('x'), plain)), Intent::Ignore);
+    }
+
+    #[test]
+    fn shift_enter_in_the_editor_inserts_a_newline() {
+        assert_eq!(
+            resolve(
+                Mode::Editing { menu_open: false, searching: false },
+                press(KeyCode::Enter, KeyModifiers::SHIFT),
+            ),
+            Intent::Newline
+        );
     }
 
     #[test]
