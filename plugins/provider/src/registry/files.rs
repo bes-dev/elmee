@@ -209,6 +209,7 @@ pub fn load(cwd: &Path) -> Result<Registry> {
     let mut default_model = None;
     let mut windows: BTreeMap<String, usize> = BTreeMap::new();
     let mut aliases = BTreeMap::new();
+    let project_path = cwd.join(".elmee/models.json");
     if let Some(home) = std::env::var_os("HOME") {
         let path = PathBuf::from(home).join(".elmee/models.json");
         if let Ok(text) = std::fs::read_to_string(&path) {
@@ -221,9 +222,12 @@ pub fn load(cwd: &Path) -> Result<Registry> {
                 .map(|(name, models)| (name, models.into_vec()))
                 .collect();
             apply_machine_file(file, &path, &mut entries, &mut default_model, &mut windows)?;
+            // In HOME (or through a link) the machine file also occupies the project path.
+            if path == project_path || same_file(&path, &project_path) {
+                return Ok(Registry { entries, default_model, windows, aliases });
+            }
         }
     }
-    let project_path = cwd.join(".elmee/models.json");
     if let Ok(text) = std::fs::read_to_string(&project_path) {
         let file: ProjectModelsFile = serde_json::from_str(&text).map_err(|error| {
             Error::Config(format!(
@@ -252,6 +256,14 @@ pub fn load(cwd: &Path) -> Result<Registry> {
         }
     }
     Ok(Registry { entries, default_model, windows, aliases })
+}
+
+fn same_file(left: &Path, right: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    match (left.metadata(), right.metadata()) {
+        (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
+        _ => false,
+    }
 }
 
 pub(super) fn apply_machine_file(

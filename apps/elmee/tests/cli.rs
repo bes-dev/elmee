@@ -87,6 +87,28 @@ fn scratch(name: &str) -> (std::path::PathBuf, std::path::PathBuf) {
 }
 
 #[test]
+fn the_machine_registry_applies_once_at_home_and_through_a_project_link() {
+    let (home, work) = scratch("home-registry");
+    let config = home.join(".elmee/models.json");
+    std::fs::create_dir_all(config.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(work.join(".elmee")).unwrap();
+    std::os::unix::fs::symlink(&config, work.join(".elmee/models.json")).unwrap();
+    for cwd in [&home, &work] {
+        let (address, _, server) = stub_provider("home-registry-ok");
+        let models = serde_json::json!({
+            "defaultModel": "fixture/stub",
+            "providers": {"fixture": {"baseUrl": format!("http://{address}/v1"), "api": "openai-completions"}}
+        });
+        std::fs::write(&config, models.to_string()).unwrap();
+        let output = elmee(&home, cwd).args(["--json", "--no-session", "hi"]).output().unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        assert!(String::from_utf8_lossy(&output.stdout).contains("home-registry-ok"));
+        server.join().unwrap();
+    }
+    std::fs::remove_dir_all(home.parent().unwrap()).unwrap();
+}
+
+#[test]
 fn a_headless_run_announces_its_protocol_and_reports_a_result() {
     let (home, work) = scratch("run");
     let (address, observed, server) = stub_provider("elmee-e2e-ok");
