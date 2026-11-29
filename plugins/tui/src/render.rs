@@ -178,7 +178,8 @@ pub(super) fn wrap_chars(line: Line, width: usize) -> Vec<Line> {
 pub(super) fn cursor_in(line: &str, characters: usize, width: usize) -> (usize, usize) {
     let width = width.max(1);
     let (mut row, mut column) = (0, 0);
-    for character in sanitized(line).chars().take(characters) {
+    let end = line.char_indices().nth(characters).map_or(line.len(), |(byte, _)| byte);
+    for character in sanitized(&line[..end]).chars() {
         let character_width = character.width().unwrap_or(0);
         if column + character_width > width && column > 0 {
             row += 1;

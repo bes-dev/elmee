@@ -98,7 +98,7 @@ fn at_mentions_complete_against_project_files() {
 }
 
 #[test]
-fn overlay_toggles_open_and_closed() {
+fn tool_output_uses_the_same_scrollable_panel_as_reports() {
     let mut app =
         App::new("m".into(), "s".into(), super::super::commands::builtin(), std::env::temp_dir(), false);
     app.apply(Out::Started);
@@ -116,14 +116,16 @@ fn overlay_toggles_open_and_closed() {
         output: long,
     }));
 
-    app.toggle_expanded();
-    assert!(app.expanded_view.is_some());
-    app.toggle_expanded();
-    assert!(app.expanded_view.is_none()); // same hotkey closes it
+    app.open_tool_output();
+    assert!(matches!(app.panel.as_ref(), Some(panel) if panel.body.contains("line 9")));
+    super::super::ui::live_view(&app, 60, 7);
+    let panel = app.panel.as_ref().unwrap();
+    panel.scroll(100);
+    let (rows, _) = super::super::ui::live_view(&app, 60, 7);
+    assert!(rows.iter().any(|line| line.text().contains("line 9")));
 
-    app.toggle_expanded();
     app.apply(Out::Started);
-    assert!(app.expanded_view.is_none()); // a new turn dismisses the overlay
+    assert!(app.panel.is_none()); // a new turn dismisses tool output
 }
 
 fn busy_app() -> App {
@@ -198,13 +200,9 @@ fn nothing_is_cut_without_saying_so_however_narrow_the_window() {
 }
 
 #[test]
-fn a_second_escape_on_an_empty_prompt_takes_back_the_last_message() {
+fn reasoning_is_finalized_when_the_answer_begins_and_stays_out_of_exports() {
     let mut app =
         App::new("m".into(), "s".into(), super::super::commands::builtin(), std::env::temp_dir(), false);
-    // With something typed, Esc clears the line and arms nothing.
-    app.editor.replace("half a thought");
-    assert!(!app.escape_armed);
-
     // Reasoning folds once it stops arriving, so the answer is not pushed
     // off the screen by the working that produced it.
     app.apply(Out::Event(AgentEvent::Reasoning { text: "weighing two options".into() }));
@@ -219,6 +217,24 @@ fn a_second_escape_on_an_empty_prompt_takes_back_the_last_message() {
     // And it is the model working, not what it produced, so it stays out
     // of an exported transcript.
     assert!(!app.transcript_markdown().contains("weighing two options"));
+}
+
+#[test]
+fn confirmation_expires_and_stop_cannot_be_carried_from_one_turn_to_the_next() {
+    let mut app = busy_app();
+    app.editor.replace("keep this draft");
+    // An expired first press never counts, even if the event loop hasn't removed its hint yet.
+    app.confirmation = Some((Confirm::StopTurn, Instant::now()));
+    assert!(!app.confirm(Confirm::StopTurn));
+    assert!(app.confirm(Confirm::StopTurn));
+    assert!(!app.confirm(Confirm::StopTurn));
+    app.apply(Out::Done { error: None, aborted: false });
+    assert!(app.confirmation.is_none());
+    assert!(!app.confirm(Confirm::Quit));
+    app.apply(Out::Started);
+    assert!(app.confirm(Confirm::Quit), "quit stays armed across a turn boundary");
+    assert!(!app.confirm(Confirm::StopTurn));
+    assert_eq!(app.editor.text(), "keep this draft");
 }
 
 /// The property that keeps a long session usable: a frame costs what is

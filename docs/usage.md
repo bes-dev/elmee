@@ -65,7 +65,7 @@ An already-running turn is not cancelled by this command. `/clear`,
 transcript itself, so reopening without another message keeps that selection
 and a session is one file to move or back up.
 
-`/rewind` (or Esc Esc on an empty prompt) lists what was asked on the current
+`/rewind` lists what was asked on the current
 branch. Choosing a prompt goes back to just before it — the conversation, the
 files as they were before that prompt's turn changed them, or both — and hands
 the prompt back for editing. The working tree is recorded before a turn's
@@ -154,13 +154,17 @@ The status line says what the agent is waiting on — the model, or a tool by
 name — and each frame is one synchronized update, so nothing tears.
 
 `Enter` sends, `Ctrl+J` or `Alt+Enter` adds a line, `Ctrl+R` searches prompt
-history, `Alt+←/→` and `Alt+Backspace` move and delete by word, `Ctrl+O` opens
-tool output, and `Ctrl+D` quits. `Esc` twice clears what is typed, or stops
-the turn — and stopping a turn ends the command it was waiting on; only a
-command that had already outlived its wait carries on, as a background run
-(`/runs`). With nothing typed and nothing running it opens
-`/rewind` with your last prompt first, except in the moment after a turn ends,
-when the keys were plainly meant for that turn. The pickers (`/model`,
+history, and `Alt+←/→` and `Alt+Backspace` move and delete by word. `Ctrl+O`
+opens the latest tool output; scroll with `↑/↓` or `PgUp/PgDn` and close with
+`Esc` or `Ctrl+O`. `Ctrl+D` quits when the draft is empty.
+
+`Esc` closes a picker, report, search, or question. At the prompt, `Esc`
+twice stops the active turn without clearing the draft. `Ctrl+Delete`
+clears the entire draft without stopping the turn. `Ctrl+C` twice quits elmee,
+whether or not a turn is running. The second press must follow within two seconds without another
+key or paste. Stopping a turn ends the command it was waiting on; only a
+command that had already outlived its wait carries on as a background run
+(`/runs`). Use `/rewind` to return to an earlier prompt. The pickers (`/model`,
 `/resume`, `/rewind`, `/tree`) narrow as you type.
 The window title says whether the agent is thinking, and a turn longer than
 `ELMEE_TUI_NOTIFY_SECS` (15 by default, 0 for never) rings the bell and sends

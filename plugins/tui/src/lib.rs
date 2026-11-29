@@ -16,7 +16,6 @@ mod herdr;
 mod highlight;
 mod input;
 mod keymap;
-mod layout;
 mod markdown;
 mod pager;
 mod render;
@@ -39,7 +38,7 @@ use elmee_core::Result;
 use text::Line;
 use tokio::sync::mpsc;
 
-use app::App;
+use app::{App, Confirm};
 use render::LiveArea;
 use worker::{Cmd, Handle, Out};
 
@@ -119,7 +118,13 @@ impl TerminalModes {
         let mut out = std::io::stdout();
         execute!(out, EnableBracketedPaste)?;
         modes.paste = true;
-        execute!(out, PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
+        execute!(
+            out,
+            PushKeyboardEnhancementFlags(
+                KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES
+                    | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+            )
+        )?;
         modes.keyboard = true;
         Ok(modes)
     }
@@ -188,7 +193,7 @@ fn take_finalized(app: &mut App, force: bool, width: usize) -> Vec<Line> {
 
 fn terminal_size() -> (usize, usize) {
     crossterm::terminal::size()
-        .map_or((80, 24), |(columns, rows)| (columns.max(20) as usize, rows.max(6) as usize))
+        .map_or((80, 24), |(columns, rows)| (columns.max(1) as usize, rows.max(1) as usize))
 }
 
 async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> Result<()> {
@@ -220,7 +225,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
             // An overlay drawn over a screen that no longer exists is the one
             // thing a clear must not leave behind.
             app.panel = None;
-            app.expanded_view = None;
+            app.confirmation = None;
             // A cell that is done but has not reached the scrollback yet would
             // otherwise print straight back onto the screen just cleared. Only
             // finished ones are dropped: a reply still being written keeps every
@@ -243,17 +248,18 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
         }
         if dirty && last_frame.elapsed() >= FRAME_INTERVAL {
             let statics = take_finalized(app, false, width);
-            let (live, cursor) = ui::live_view(app, width, rows.saturating_sub(1));
+            let (live, cursor) = ui::live_view(app, width, rows.saturating_sub(1).max(1));
             area.frame(&mut out, &statics, &live, cursor, width)?;
             dirty = false;
             last_frame = Instant::now();
         }
+        let confirmation_deadline = app.confirmation.map(|(_, deadline)| deadline);
         tokio::select! {
             event = term_rx.recv() => {
                 let Some(event) = event else { break };
                 for event in std::iter::once(event).chain(std::iter::from_fn(|| term_rx.try_recv().ok())) {
                     if let Event::Resize(new_width, new_rows) = event {
-                        (width, rows) = (new_width.max(20) as usize, new_rows.max(6) as usize);
+                        (width, rows) = (new_width.max(1) as usize, new_rows.max(1) as usize);
                         area.invalidate();
                     } else {
                         handle_terminal_event(app, &worker, event);
@@ -283,6 +289,14 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
             }
             _ = tick.tick(), if app.busy || app.has_running_tasks() => {
                 app.spinner = app.spinner.wrapping_add(1);
+                dirty = true;
+            }
+            _ = async {
+                if let Some(deadline) = confirmation_deadline {
+                    tokio::time::sleep_until(deadline.into()).await;
+                }
+            }, if confirmation_deadline.is_some() => {
+                app.confirmation = None;
                 dirty = true;
             }
             // Dirty but throttled: wake exactly when the frame window opens.
@@ -421,26 +435,25 @@ fn handle_terminal_event(app: &mut App, worker: &Handle, event: Event) {
     match event {
         Event::Key(key) if key.kind != KeyEventKind::Release => {
             let control = key.modifiers.contains(KeyModifiers::CONTROL);
-            // A repeat of the same key is what confirms it, so neither of the
-            // two-press keys disarms itself; everything else disarms both.
-            if !(control && key.code == KeyCode::Char('c')) {
-                app.ctrl_c_armed = false;
-            }
-            if key.code != KeyCode::Esc {
-                app.escape_armed = false;
-            }
             let mode = keymap::mode(app);
-            act::carry_out(app, worker, mode, keymap::resolve(mode, key), key, control);
-        }
-        Event::Paste(text) => {
-            if let Some(dialog) = &mut app.dialog
-                && dialog.typing
+            let intent = keymap::resolve(mode, key);
+            let confirmation = match intent {
+                keymap::Intent::StopTurn => Some(Confirm::StopTurn),
+                keymap::Intent::Quit => Some(Confirm::Quit),
+                _ => None,
+            };
+            if app.confirmation.map(|(action, _)| action) != confirmation {
+                app.confirmation = None;
+            }
+            // Holding a key is not a second press on terminals that report repeats.
+            // Ignore repeats of dismiss keys in modals too, so they cannot fall through.
+            if key.kind != KeyEventKind::Repeat
+                || !(key.code == KeyCode::Esc || control && key.code == KeyCode::Char('c'))
             {
-                dialog.editor.insert_str(&text);
-            } else {
-                app.editor.insert_str(&text);
+                act::carry_out(app, worker, mode, intent, key, control);
             }
         }
+        Event::Paste(text) => paste(app, &text),
         _ => {}
     }
 
@@ -462,6 +475,25 @@ fn handle_terminal_event(app: &mut App, worker: &Handle, event: Event) {
     }
 }
 
+fn paste(app: &mut App, text: &str) {
+    app.confirmation = None;
+    match keymap::mode(app) {
+        keymap::Mode::Dialog { typing: true } => {
+            if let Some(dialog) = &mut app.dialog {
+                dialog.editor.insert_str(text);
+            }
+        }
+        keymap::Mode::Picker => {
+            if let Some(picker) = &mut app.picker {
+                picker.filter.push_str(text);
+                picker.index = 0;
+            }
+        }
+        keymap::Mode::Editing { searching: true, .. } => app.editor.paste_search(text),
+        keymap::Mode::Editing { .. } => app.editor.insert_str(text),
+        keymap::Mode::Panel | keymap::Mode::Dialog { typing: false } => {}
+    }
+}
 fn files_outcome(listing: std::io::Result<std::process::Output>) -> Out {
     let listing = match listing {
         Ok(listing) => listing,
@@ -483,8 +515,52 @@ fn files_outcome(listing: std::io::Result<std::process::Output>) -> Out {
 
 #[cfg(test)]
 mod tests {
-    use super::{clipboard_failure_message, files_outcome};
-    use crate::worker::Out;
+    use super::*;
+
+    #[test]
+    fn paste_goes_to_the_focused_field_and_cancels_confirmation() {
+        use app::{Panel, Picker, PickerKind};
+        use elmee_core::interaction::{OptionItem, Question};
+
+        let mut app = App::new("m".into(), "s".into(), Vec::new(), std::env::temp_dir(), false);
+        app.editor.replace("draft");
+        assert!(!app.confirm(Confirm::Quit));
+        paste(&mut app, " text");
+        assert_eq!(app.editor.text(), "draft text");
+        assert!(app.confirmation.is_none());
+
+        app.editor.search_step();
+        paste(&mut app, "needle");
+        assert_eq!(app.editor.search_state().unwrap().0, "needle");
+        app.editor.search_cancel();
+
+        app.panel = Some(Panel::new("help", "instructions"));
+        paste(&mut app, "ignored");
+        app.panel = None;
+
+        app.picker = Some(Picker::new("models", Vec::new(), PickerKind::Model, None));
+        paste(&mut app, "model name");
+        assert_eq!(app.picker.take().unwrap().filter, "model name");
+
+        app.apply(Out::Interaction {
+            origin: None,
+            request: elmee_core::InteractionRequest::Questions {
+                id: "question".into(),
+                questions: vec![Question {
+                    header: "One thing".into(),
+                    question: "Which?".into(),
+                    options: vec![OptionItem { label: "This".into(), description: String::new() }],
+                    multi_select: false,
+                }],
+            },
+        });
+        paste(&mut app, "ignored");
+        assert!(app.dialog.as_ref().unwrap().editor.is_empty());
+        app.dialog.as_mut().unwrap().typing = true;
+        paste(&mut app, "my answer");
+        assert_eq!(app.dialog.as_ref().unwrap().editor.text(), "my answer");
+        assert_eq!(app.editor.text(), "draft text");
+    }
 
     #[test]
     fn clipboard_errors_say_whether_no_tool_exists_or_copying_failed() {

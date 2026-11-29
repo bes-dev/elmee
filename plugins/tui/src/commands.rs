@@ -120,7 +120,7 @@ pub fn route(app: &mut App, line: &str) -> Action {
     // once instead; what only reads is answered below without the agent.
     if app.busy && matches!(name, "model" | "reasoning" | "tree" | "mcp" | "rewind" | "resume" | "new") {
         app.cells
-            .push(Cell::Info(format!("/{name} needs the agent, which is busy — Esc Esc stops the turn")));
+            .push(Cell::Info(format!("/{name} needs the agent, which is busy — Esc twice stops the turn")));
         return Action::None;
     }
     match name {
@@ -329,9 +329,9 @@ fn help_text(app: &App) -> String {
          prompt on purpose.)\n\
          Keys: Enter send · Shift+Enter newline (Ctrl+J too) · Up/Down history · Ctrl+R search history\n\
          Esc closes a report like this one · /clear scrolls the screen away\n\
-         Tab complete /command or @file · Ctrl+O tool output\n\
-         Esc Esc clears the line; on an empty line it stops the turn, and with\n\
-         nothing running it opens /rewind · Ctrl+C abort/quit\n\
+         Tab complete /command or @file · Ctrl+O scrollable tool output\n\
+         At the prompt: Ctrl+Delete clears the draft, Esc twice stops the turn\n\
+         without clearing the draft, and Ctrl+C twice quits elmee.\n\
          /rewind goes back to before a prompt — the conversation, the files as\n\
          they were then, or both — and hands the prompt back to edit. What it\n\
          leaves behind stays a branch, and /tree returns to it.\n\

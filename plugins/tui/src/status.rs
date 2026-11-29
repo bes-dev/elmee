@@ -8,7 +8,7 @@ use super::text::{Line, Span};
 use super::text::{Modifier, Style};
 use unicode_width::UnicodeWidthStr;
 
-use super::app::App;
+use super::app::{App, Confirm};
 use super::render::{SPINNER, fit};
 use super::theme::t;
 
@@ -25,7 +25,13 @@ pub(super) fn footer(app: &App, width: usize) -> Vec<Line> {
 /// so the parts are dropped in order of how little they are worth once the
 /// window is tight: the session path, then the model, then the identity.
 pub(super) fn status_line(app: &App, width: usize) -> Line {
-    let state = if app.busy {
+    let state = if let Some((confirm, _)) = app.confirmation {
+        let (message, color) = match confirm {
+            Confirm::StopTurn => (" Esc again to stop ", t().warning),
+            Confirm::Quit => (" Ctrl+C again to quit ", t().error),
+        };
+        Span::styled(message, Style::default().fg(color).add_modifier(Modifier::BOLD))
+    } else if app.busy {
         let elapsed = app.started_at.map_or(0, |at| at.elapsed().as_secs());
         // What it is waiting on, not only that it is waiting: a model that is
         // thinking and a test suite that is running are different waits.
@@ -33,24 +39,14 @@ pub(super) fn status_line(app: &App, width: usize) -> Line {
             super::app::Cell::Tool { name, output: None, .. } => Some(name.as_str()),
             _ => None,
         });
-        // Stopping takes two presses, and the first one is answered here:
-        // a key that changes nothing on screen reads as a key that was lost.
-        let stop = if app.escape_armed { "Esc again to stop" } else { "Esc Esc stops" };
         Span::styled(
             format!(
-                " {} {} {elapsed}s · {stop} ",
+                " {} {} {elapsed}s · Esc twice stops ",
                 SPINNER[app.spinner % SPINNER.len()],
                 doing.unwrap_or("thinking")
             ),
-            {
-                let style = Style::default().fg(t().accent);
-                if app.escape_armed { style.add_modifier(Modifier::BOLD) } else { style }
-            },
+            Style::default().fg(t().accent),
         )
-    } else if app.escape_armed {
-        Span::styled(" Esc again to go back to an earlier prompt ", Style::default().fg(t().accent))
-    } else if app.ctrl_c_armed {
-        Span::styled(" Ctrl+C again to quit ", Style::default().fg(t().error))
     } else {
         Span::styled(" ● ready ", Style::default().fg(t().success))
     };

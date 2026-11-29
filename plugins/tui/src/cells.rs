@@ -268,7 +268,7 @@ fn more(hidden: usize) -> Line {
 
 /// A tool's name as a person reads it: a server's tool by server and tool,
 /// not by the separator the model's namespace needs.
-fn label(name: &str) -> String {
+pub(super) fn label(name: &str) -> String {
     match name.strip_prefix("mcp__").and_then(|rest| rest.split_once("__")) {
         Some((server, tool)) => format!("{server}·{tool}"),
         None => name.to_owned(),
@@ -364,7 +364,7 @@ fn linked(path: &str, cwd: &Path, style: Style) -> Span {
 }
 
 /// One line of a tool's body: a diff line by its sign, code by its language.
-fn body_line(line: &str, language: &'static str) -> Line {
+pub(super) fn body_line(line: &str, language: &'static str) -> Line {
     let mut spans = vec![gutter()];
     match (language.is_empty(), line.as_bytes().first()) {
         (true, _) if line.starts_with("*** ") => {
@@ -530,47 +530,12 @@ fn tail_lines(text: &str, keep: usize) -> &str {
     text
 }
 
-/// A panel above the input: an expanded tool output, or a report the harness
-/// was asked for. `hint` says how to dismiss it, because the key differs and a
-/// panel that does not say how to leave it is a trap.
-pub(super) fn overlay_lines(
-    name: &str,
-    body: &str,
-    language: &'static str,
-    hint: &str,
-    width: usize,
-    budget: usize,
-) -> Vec<Line> {
-    let total = body.lines().count();
-    let mut rows = vec![Line::from(vec![
-        Span::styled("⌄ ".to_owned(), Style::default().fg(t().accent)),
-        Span::styled(label(name), Style::default().add_modifier(Modifier::BOLD)),
-        Span::styled(format!(" — {hint}"), Style::default().fg(t().muted)),
-    ])];
-    for line in body.lines() {
-        rows.extend(wrap_line(body_line(line, language), width));
-        if rows.len() >= budget {
-            break;
-        }
-    }
-    // Says what did not fit, rather than pointing at somewhere the rest is
-    // supposed to be: the earlier note claimed "history", where a report never
-    // goes. Nothing scrolls it — the screen is the screen.
-    if rows.len() >= budget && budget > 1 {
-        rows.truncate(budget - 1);
-        let hidden = total.saturating_sub(budget - 2);
-        rows.push(Line::from(Span::styled(
-            format!("  │ … {hidden} more lines than this screen has room for"),
-            Style::default().fg(t().muted).add_modifier(Modifier::ITALIC),
-        )));
-    }
-    rows.push(Line::default());
-    rows
-}
-
 /// A selector overlay (models / sessions / prompts / branches): the selection moves
 /// with arrows, the active model is marked with a bullet.
 pub(super) fn picker_lines(picker: &Picker, budget: usize) -> Vec<Line> {
+    if budget == 0 {
+        return Vec::new();
+    }
     let muted = Style::default().fg(t().muted);
     let mut title = vec![
         Span::styled("⌄ ".to_owned(), Style::default().fg(t().accent)),
@@ -582,11 +547,15 @@ pub(super) fn picker_lines(picker: &Picker, budget: usize) -> Vec<Line> {
     if picker.pending {
         title.push(Span::styled("  asking the endpoints…".to_owned(), muted.add_modifier(Modifier::ITALIC)));
     }
-    let mut rows = vec![Line::from(title)];
     let shown = picker.shown();
-    let window = budget.saturating_sub(3).max(1);
+    let mut rows = Vec::new();
+    if budget >= 2 || shown.is_empty() {
+        rows.push(Line::from(title));
+    }
+    let hint = budget >= 3;
+    let window = budget - rows.len() - usize::from(hint);
     for (index, (value, label)) in
-        shown.iter().enumerate().skip(picker.index.saturating_sub(window - 1)).take(window)
+        shown.iter().enumerate().skip(picker.index.saturating_sub(window.saturating_sub(1))).take(window)
     {
         let marker = if index == picker.index { "▸" } else { " " };
         let active = picker.active.as_deref() == Some(value.as_str());
@@ -607,10 +576,12 @@ pub(super) fn picker_lines(picker: &Picker, budget: usize) -> Vec<Line> {
         count if count > window => format!("{} of {count} · ", picker.index + 1),
         _ => String::new(),
     };
-    rows.push(Line::from(Span::styled(
-        format!("  {position}{}", super::keymap::hints(super::keymap::Mode::Picker)),
-        muted.add_modifier(Modifier::ITALIC),
-    )));
+    if hint || rows.len() < budget && shown.is_empty() {
+        rows.push(Line::from(Span::styled(
+            format!("  {position}{}", super::keymap::hints(super::keymap::Mode::Picker)),
+            muted.add_modifier(Modifier::ITALIC),
+        )));
+    }
     rows
 }
 

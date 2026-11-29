@@ -15,7 +15,7 @@ use std::path::PathBuf;
 
 use crossterm::event::KeyEvent;
 
-use super::app::{self, Action, App, Picker, PickerKind};
+use super::app::{self, Action, App, Confirm, Picker, PickerKind};
 use super::keymap::{Intent, Mode};
 use super::worker::{Cmd, Handle};
 use super::{commands, copy_to_clipboard, dialog};
@@ -67,9 +67,6 @@ fn in_dialog(app: &mut App, worker: &Handle, intent: Intent) {
         app.pending_dialogs.pop_front().map(|(origin, request)| dialog::Dialog::with_origin(request, origin));
     let _ = worker.interaction.send((id, answer));
 }
-
-/// How long after a turn ends a stop gesture is still read as meant for it.
-const JUST_ENDED: std::time::Duration = std::time::Duration::from_millis(1500);
 
 /// Choosing a model, a session, a prompt to go back to or a branch. What the choice
 /// means is the only thing that differs between them.
@@ -138,44 +135,21 @@ fn while_editing(app: &mut App, worker: &Handle, mode: Mode, intent: Intent, key
         Intent::SearchBack => app.editor.search_back(),
         Intent::SearchAccept => app.editor.search_accept(),
         Intent::SearchCancel => app.editor.search_cancel(),
-        // Ctrl+C is a stop button while a turn runs and a quit confirmation
-        // otherwise; Esc is only ever the first of those.
-        Intent::Interrupt if app.busy => drop(worker.abort.send(())),
-        Intent::Interrupt if app.ctrl_c_armed => app.should_quit = true,
-        Intent::Interrupt => app.ctrl_c_armed = true,
-        // A report is a different surface and closes on the first press: it is
-        // covering the conversation, and asking twice to see it again is a
-        // question about nothing.
-        Intent::Escape if app.panel.is_some() => app.panel = None,
-        // Everything else needs two presses, because all of it destroys
-        // something — a typed line, a turn in flight, the last thing said —
-        // and a single key that sits next to the one people hit to dismiss a
-        // completion is not where any of that belongs. What the second press
-        // does is read off the line: text means clear it, and an empty line
-        // means there is nothing to clear, so the turn is what is meant.
-        Intent::Escape if !app.escape_armed => app.escape_armed = true,
-        Intent::Escape => {
-            app.escape_armed = false;
-            if !app.editor.is_empty() {
-                app.editor.clear();
-            } else if app.busy {
+        Intent::StopTurn if app.busy => {
+            if app.confirm(Confirm::StopTurn) {
                 let _ = worker.abort.send(());
-            } else if app.ended_at.is_some_and(|at| at.elapsed() < JUST_ENDED) {
-                // Meant for the turn that ended a moment ago. Taking back the
-                // last prompt instead would rewind a conversation over a
-                // keypress that arrived half a second late.
-            } else {
-                // Nothing typed and nothing running: offer the way back, with
-                // the last thing said first — the fastest way to correct a
-                // prompt and the only key that reaches it.
-                let _ = worker.cmd.send(Cmd::RewindList);
             }
         }
+        Intent::Quit => {
+            if app.confirm(Confirm::Quit) {
+                app.should_quit = true;
+            }
+        }
+        Intent::ClearDraft => app.editor.clear(),
         Intent::QuitIfEmpty if app.editor.is_empty() => app.should_quit = true,
-        Intent::QuitIfEmpty => {}
         Intent::Newline => app.editor.insert('\n'),
         Intent::Indent => app.editor.insert_str("  "),
-        Intent::ToggleExpanded => app.toggle_expanded(),
+        Intent::OpenToolOutput => app.open_tool_output(),
         Intent::PanelUp => scroll_panel(app, -1),
         Intent::PanelDown => scroll_panel(app, 1),
         Intent::PanelPageUp => scroll_panel(app, -page(app)),

@@ -166,6 +166,7 @@ impl Picker {
 pub struct Panel {
     pub title: String,
     pub body: String,
+    pub tool_language: Option<&'static str>,
     /// Where the view starts and how much of it one screen holds. A key can
     /// only ask to move; drawing settles what that meant, because the room a
     /// panel gets is decided by the layout and by nothing else.
@@ -175,12 +176,18 @@ pub struct Panel {
 
 impl Panel {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Self {
-        Self { title: title.into(), body: body.into(), offset: 0.into(), page: 1.into() }
+        Self { title: title.into(), body: body.into(), tool_language: None, offset: 0.into(), page: 1.into() }
     }
 
     pub fn scroll(&self, delta: isize) {
         self.offset.set(self.offset.get().saturating_add_signed(delta));
     }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Confirm {
+    StopTurn,
+    Quit,
 }
 
 pub struct App {
@@ -191,9 +198,6 @@ pub struct App {
     pub busy: bool,
     pub spinner: usize,
     pub started_at: Option<Instant>,
-    /// When the last turn ended, so a key meant to stop it is not read as
-    /// something else a moment later.
-    pub ended_at: Option<Instant>,
     pub context_chars: usize,
     /// Tokens the session has spent, in and out, counted as requests end —
     /// kept here so asking does not have to wait for the agent to be free.
@@ -229,14 +233,9 @@ pub struct App {
     pub cwd: PathBuf,
     /// Whether sessions persist (false under --no-session).
     pub persist: bool,
-    /// Index of the tool cell whose full output is shown as an overlay above
-    /// the input; toggled with Ctrl+O.
-    pub expanded_view: Option<usize>,
     /// An open report. Esc closes it.
     pub panel: Option<Panel>,
-    pub ctrl_c_armed: bool,
-    /// One Esc on an empty prompt; a second opens the way back to an earlier one.
-    pub escape_armed: bool,
+    pub confirmation: Option<(Confirm, Instant)>,
     pub should_quit: bool,
     /// Set by /clear. The event loop scrolls the screen away and redraws from
     /// nothing; the scrollback keeps what was there, because it belongs to the
@@ -266,7 +265,6 @@ impl App {
             busy: false,
             spinner: 0,
             started_at: None,
-            ended_at: None,
             tokens: (0, 0),
             context_chars: 0,
             compact_chars: None,
@@ -286,10 +284,8 @@ impl App {
             pending_dialogs: VecDeque::new(),
             cwd,
             persist,
-            expanded_view: None,
             panel: None,
-            ctrl_c_armed: false,
-            escape_armed: false,
+            confirmation: None,
             should_quit: false,
             clear_screen: false,
             after_clear: Vec::new(),
@@ -317,13 +313,16 @@ impl App {
             Out::Started => {
                 self.busy = true;
                 self.started_at = Some(Instant::now());
-                self.expanded_view = None; // a new turn dismisses the overlay
+                self.clear_stop_confirmation();
+                if self.panel.as_ref().is_some_and(|panel| panel.tool_language.is_some()) {
+                    self.panel = None;
+                }
             }
             Out::Event(event) => self.apply_event(event),
             Out::Done { error, aborted } => {
                 self.busy = false;
                 self.started_at = None;
-                self.ended_at = Some(Instant::now());
+                self.clear_stop_confirmation();
                 self.finish_streams();
                 let stopped = self.stop_open_calls();
                 if aborted || error.is_some() {
@@ -437,6 +436,7 @@ impl App {
                 ));
             }
             Out::Moved { session, messages, draft, note } => {
+                self.confirmation = None;
                 if let Some(session) = session {
                     self.session = session;
                 }
@@ -464,9 +464,13 @@ impl App {
                 }
                 self.cells.push(Cell::Error(message));
             }
-            Out::Panel { title, body } => self.panel = Some(Panel::new(title, body)),
+            Out::Panel { title, body } => {
+                self.confirmation = None;
+                self.panel = Some(Panel::new(title, body));
+            }
             Out::Status { context_chars } => self.context_chars = context_chars,
             Out::Interaction { origin, request } => {
+                self.confirmation = None;
                 self.finish_streams();
                 if self.dialog.is_none() {
                     self.dialog = Some(Dialog::with_origin(request, origin));
@@ -565,23 +569,33 @@ impl App {
         self.agents.iter().any(Participant::is_live_task)
     }
 
-    /// Toggle the full-output overlay: opens on the newest long tool output,
-    /// closes if already open.
-    pub fn toggle_expanded(&mut self) {
-        if self.expanded_view.take().is_some() {
-            return;
+    pub fn confirm(&mut self, action: Confirm) -> bool {
+        let now = Instant::now();
+        if self.confirmation.take().is_some_and(|(armed, deadline)| armed == action && now < deadline) {
+            return true;
         }
-        for index in (0..self.cells.len()).rev() {
-            // Any result, not only a long one: a call that worked shows no
-            // output at all now, so "long enough to have been cut" stopped
-            // being the thing that makes it worth opening.
-            if let Cell::Tool { name, arguments, output: Some(output), ok } = &self.cells[index]
-                && !super::ui::tool_body(name, arguments, output, *ok).0.trim().is_empty()
-            {
-                self.expanded_view = Some(index);
-                return;
+        self.confirmation = Some((action, now + std::time::Duration::from_secs(2)));
+        false
+    }
+
+    fn clear_stop_confirmation(&mut self) {
+        if matches!(self.confirmation, Some((Confirm::StopTurn, _))) {
+            self.confirmation = None;
+        }
+    }
+
+    /// Open the newest nonempty tool result in the same pager as reports.
+    pub fn open_tool_output(&mut self) {
+        self.panel = self.cells.iter().rev().find_map(|cell| {
+            let Cell::Tool { name, arguments, output: Some(output), ok } = cell else { return None };
+            let (body, language) = super::cells::tool_body(name, arguments, output, *ok);
+            if body.trim().is_empty() {
+                return None;
             }
-        }
+            let mut panel = Panel::new(super::cells::label(name), body);
+            panel.tool_language = Some(language);
+            Some(panel)
+        });
     }
 
     /// The whole transcript as Markdown, for /export.

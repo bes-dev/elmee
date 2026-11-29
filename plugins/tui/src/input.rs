@@ -128,6 +128,12 @@ impl Editor {
         self.search = None;
     }
 
+    pub fn paste_search(&mut self, text: &str) {
+        if let Some((query, back)) = &mut self.search {
+            query.push_str(text);
+            *back = 0;
+        }
+    }
     /// History entries in `range` that begin the way the line did, oldest
     /// first. An empty prefix matches everything, which is the old behaviour
     /// and the right one for someone who pressed Up on a blank line.

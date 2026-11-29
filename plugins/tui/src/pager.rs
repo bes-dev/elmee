@@ -30,7 +30,16 @@ pub(super) fn lines(panel: &Panel, width: usize, budget: usize) -> Vec<Line> {
         .lines()
         // Wrapped inside the gutter, so a long line stays in the report
         // instead of its second half standing at the left edge like new text.
-        .flat_map(|line| wrap_line(Line::raw(line.to_owned()), width.saturating_sub(4).max(1)))
+        .flat_map(|line| {
+            let mut styled = panel.tool_language.map_or_else(
+                || Line::raw(line.to_owned()),
+                |language| super::cells::body_line(line, language),
+            );
+            if panel.tool_language.is_some() {
+                styled.spans.remove(0); // The pager adds a gutter to each wrapped row.
+            }
+            wrap_line(styled, width.saturating_sub(4).max(1))
+        })
         .map(|row| {
             let mut spans = vec![super::cells::gutter()];
             spans.extend(row.spans);
@@ -38,15 +47,21 @@ pub(super) fn lines(panel: &Panel, width: usize, budget: usize) -> Vec<Line> {
         })
         .collect();
 
+    if budget == 0 {
+        return Vec::new();
+    }
     let page = budget.saturating_sub(CHROME).max(1);
     let top = panel.offset.get().min(body.len().saturating_sub(page));
     panel.offset.set(top);
     panel.page.set(page);
 
-    let mut rows = vec![Line::from(vec![
-        Span::styled("⌄ ".to_owned(), Style::default().fg(t().accent)),
-        Span::styled(panel.title.clone(), Style::default().add_modifier(Modifier::BOLD)),
-    ])];
+    let mut rows = Vec::new();
+    if budget >= 2 || body.is_empty() {
+        rows.push(Line::from(vec![
+            Span::styled("⌄ ".to_owned(), Style::default().fg(t().accent)),
+            Span::styled(panel.title.clone(), Style::default().add_modifier(Modifier::BOLD)),
+        ]));
+    }
     rows.extend(body.iter().skip(top).take(page).cloned());
     // The keys come from the keymap, like every other hint in the UI, so the
     // footer cannot promise one the table no longer resolves.
@@ -57,16 +72,12 @@ pub(super) fn lines(panel: &Panel, width: usize, budget: usize) -> Vec<Line> {
     } else {
         "Esc close".to_owned()
     };
-    rows.push(Line::from(Span::styled(
-        format!("  {footer}"),
-        Style::default().fg(t().muted).add_modifier(Modifier::ITALIC),
-    )));
-    // A section given room must fit in it. On a six-row terminal the budget is
-    // smaller than the frame, and returning the frame anyway pushed the input
-    // box off the bottom of the screen — the layout hands out room, it does not
-    // enforce it. What goes first is what can be missed: the hint, then the
-    // title, and the report itself last.
-    rows.truncate(budget);
+    if rows.len() < budget {
+        rows.push(Line::from(Span::styled(
+            format!("  {footer}"),
+            Style::default().fg(t().muted).add_modifier(Modifier::ITALIC),
+        )));
+    }
     rows
 }
 

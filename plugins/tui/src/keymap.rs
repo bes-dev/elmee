@@ -23,8 +23,7 @@ pub enum Mode {
         typing: bool,
     },
     Picker,
-    /// A report owns the alternate screen: it scrolls, and Esc gives the
-    /// terminal back.
+    /// A report owns navigation while it is open in the live area.
     Panel,
     Editing {
         menu_open: bool,
@@ -51,15 +50,16 @@ pub enum Intent {
     SearchBack,
     SearchAccept,
     SearchCancel,
-    /// Ctrl+C: abort a turn, then arm, then quit.
-    Interrupt,
+    /// Ctrl+C: confirm leaving elmee.
+    Quit,
     /// Ctrl+D on an empty line.
     QuitIfEmpty,
-    /// Esc: abort a turn, or clear what has been typed.
-    Escape,
+    /// Esc in the prompt: confirm stopping the current turn.
+    StopTurn,
+    ClearDraft,
     Newline,
     Submit,
-    ToggleExpanded,
+    OpenToolOutput,
     PanelUp,
     PanelDown,
     PanelPageUp,
@@ -101,18 +101,13 @@ pub fn resolve(mode: Mode, key: KeyEvent) -> Intent {
             (false, KeyCode::Char(' ')) => Intent::DialogToggle,
             (false, _) => Intent::Ignore,
         },
-        // A report holds the alternate screen while it is open, so it owns the
-        // arrows outright — the input, and its history, are not on screen to
-        // want them.
         Mode::Panel => match key.code {
+            KeyCode::Char('c' | 'o') if control => Intent::PanelClose,
             KeyCode::Up | KeyCode::Char('k') => Intent::PanelUp,
             KeyCode::Down | KeyCode::Char('j') => Intent::PanelDown,
             KeyCode::PageUp => Intent::PanelPageUp,
             KeyCode::PageDown | KeyCode::Char(' ') => Intent::PanelPageDown,
-            // Ctrl+C closes it too. It cannot reach the interrupt from here,
-            // and a key that does nothing at all reads as a hang.
             KeyCode::Esc | KeyCode::Char('q') => Intent::PanelClose,
-            KeyCode::Char('c') if control => Intent::PanelClose,
             _ => Intent::Ignore,
         },
         Mode::Picker => match key.code {
@@ -131,14 +126,17 @@ pub fn resolve(mode: Mode, key: KeyEvent) -> Intent {
             KeyCode::Down if searching => Intent::SearchBack,
             KeyCode::Enter if searching => Intent::SearchAccept,
             KeyCode::Esc if searching => Intent::SearchCancel,
-            KeyCode::Char('c') if control => Intent::Interrupt,
+            KeyCode::Char('c') if searching && control => Intent::SearchCancel,
+            _ if searching => Intent::Edit,
+            KeyCode::Char('c') if control => Intent::Quit,
             KeyCode::Char('d') if control => Intent::QuitIfEmpty,
-            KeyCode::Esc => Intent::Escape,
+            KeyCode::Esc => Intent::StopTurn,
+            KeyCode::Delete if control && !alt && !shift => Intent::ClearDraft,
             KeyCode::Enter if shift => Intent::Newline,
             KeyCode::Enter if alt => Intent::Newline,
             KeyCode::Char('j') if control => Intent::Newline,
             KeyCode::Enter => Intent::Submit,
-            KeyCode::Char('o') if control => Intent::ToggleExpanded,
+            KeyCode::Char('o') if control => Intent::OpenToolOutput,
             KeyCode::Up if menu_open => Intent::MenuUp,
             KeyCode::Down if menu_open => Intent::MenuDown,
             KeyCode::Up => Intent::HistoryUp,
@@ -160,7 +158,7 @@ pub fn hints(mode: Mode) -> &'static str {
         Mode::Editing { searching: true, .. } => "↑↓ move · Enter accept · Esc cancel",
         Mode::Editing { menu_open: true, .. } => "Tab completes · ↑↓ choose · Enter sends the line",
         Mode::Editing { .. } => {
-            "/ commands · Enter sends · Shift+Enter newline · Ctrl+J also works · ↑↓ move · Esc Esc clears, or stops the turn"
+            "/ commands · Enter sends · Ctrl+J newline · ↑↓ move · Ctrl+Delete clears draft"
         }
     }
 }
@@ -171,6 +169,18 @@ mod tests {
 
     fn press(code: KeyCode, modifiers: KeyModifiers) -> KeyEvent {
         KeyEvent::new(code, modifiers)
+    }
+
+    #[test]
+    fn the_prompt_has_distinct_keys_for_stop_quit_and_clear() {
+        let prompt = Mode::Editing { menu_open: true, searching: false };
+        assert_eq!(resolve(prompt, press(KeyCode::Esc, KeyModifiers::NONE)), Intent::StopTurn);
+        assert_eq!(resolve(prompt, press(KeyCode::Char('c'), KeyModifiers::CONTROL)), Intent::Quit);
+        assert_eq!(resolve(prompt, press(KeyCode::Delete, KeyModifiers::CONTROL)), Intent::ClearDraft);
+        assert_eq!(resolve(prompt, press(KeyCode::Delete, KeyModifiers::NONE)), Intent::Edit);
+        let search = Mode::Editing { menu_open: false, searching: true };
+        assert_eq!(resolve(search, press(KeyCode::Esc, KeyModifiers::NONE)), Intent::SearchCancel);
+        assert_eq!(resolve(search, press(KeyCode::Delete, KeyModifiers::CONTROL)), Intent::Edit);
     }
 
     #[test]
