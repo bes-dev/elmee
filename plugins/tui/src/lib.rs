@@ -31,6 +31,7 @@ use std::time::{Duration, Instant};
 
 use crossterm::event::{
     DisableBracketedPaste, EnableBracketedPaste, Event, KeyCode, KeyEventKind, KeyModifiers,
+    KeyboardEnhancementFlags, PopKeyboardEnhancementFlags, PushKeyboardEnhancementFlags,
 };
 use crossterm::execute;
 use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
@@ -79,14 +80,13 @@ pub async fn run(
     app.compact_chars = options.compact_chars;
     let worker = worker::spawn(driver, runtime_events);
 
-    enable_raw_mode()?;
+    let _terminal_modes = TerminalModes::enter()?;
     let hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         let _ = disable_raw_mode();
-        let _ = std::io::stdout().write_all(b"\x1b[?25h\r\n");
+        let _ = std::io::stdout().write_all(b"\x1b[?2004l\x1b[<1u\x1b[?25h\r\n");
         hook(info);
     }));
-    let _ = execute!(std::io::stdout(), EnableBracketedPaste);
 
     let mut area = LiveArea::default();
     let result = event_loop(&mut area, &mut app, worker).await;
@@ -101,10 +101,41 @@ pub async fn run(
     let statics = take_finalized(&mut app, true, terminal_size().0);
     let _ = area.frame(&mut out, &statics, &[Line::default()], (0, 0), terminal_size().0);
     let _ = area.finish(&mut out);
-    let _ = execute!(out, DisableBracketedPaste);
     Attention::from_env().title(&mut out, "done");
-    let _ = disable_raw_mode();
     result.map(|()| 0)
+}
+
+/// Terminal modes are a scoped resource: an early error or unwind must not
+/// leave bracketed paste or modified-key reporting enabled in the parent shell.
+struct TerminalModes {
+    paste: bool,
+    keyboard: bool,
+}
+
+impl TerminalModes {
+    fn enter() -> std::io::Result<Self> {
+        enable_raw_mode()?;
+        let mut modes = Self { paste: false, keyboard: false };
+        let mut out = std::io::stdout();
+        execute!(out, EnableBracketedPaste)?;
+        modes.paste = true;
+        execute!(out, PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES))?;
+        modes.keyboard = true;
+        Ok(modes)
+    }
+}
+
+impl Drop for TerminalModes {
+    fn drop(&mut self) {
+        let mut out = std::io::stdout();
+        if self.keyboard {
+            let _ = execute!(out, PopKeyboardEnhancementFlags);
+        }
+        if self.paste {
+            let _ = execute!(out, DisableBracketedPaste);
+        }
+        let _ = disable_raw_mode();
+    }
 }
 
 /// Collect the lines of newly finished cells; they are printed once and then

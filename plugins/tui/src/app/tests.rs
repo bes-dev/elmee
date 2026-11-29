@@ -11,6 +11,18 @@ fn step(text: &str, status: elmee_core::plan::Status) -> elmee_core::plan::Step 
 }
 
 #[test]
+fn a_failed_global_reasoning_save_is_reported_without_undoing_the_live_choice() {
+    let mut app = App::new("m".into(), "s".into(), Vec::new(), std::env::temp_dir(), false);
+    app.apply(Out::ReasoningEffortChanged {
+        effort: "high".into(),
+        save_error: Some("permission denied".into()),
+    });
+
+    assert_eq!(app.reasoning_effort, "high");
+    assert!(matches!(app.cells.last(), Some(Cell::Info(message)) if message.contains("could not be saved")));
+}
+
+#[test]
 fn streams_text_into_one_cell_and_tracks_tools() {
     let mut app =
         App::new("m".into(), "s".into(), super::super::commands::builtin(), std::env::temp_dir(), false);

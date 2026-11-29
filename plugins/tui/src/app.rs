@@ -391,8 +391,14 @@ impl App {
                 self.model = model;
                 self.reasoning_effort = effort;
             }
-            Out::ReasoningEffortChanged(effort) => {
-                self.cells.push(Cell::Info(format!("reasoning effort → {effort}")));
+            Out::ReasoningEffortChanged { effort, save_error } => {
+                let message = match save_error {
+                    Some(error) => format!(
+                        "reasoning effort → {effort} for this run, but the global preference could not be saved: {error}"
+                    ),
+                    None => format!("reasoning effort → {effort}"),
+                };
+                self.cells.push(Cell::Info(message));
                 self.reasoning_effort = effort;
             }
             Out::Prompts(prompts) => {

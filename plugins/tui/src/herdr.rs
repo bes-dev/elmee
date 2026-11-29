@@ -20,9 +20,8 @@ impl Herdr {
         if self.last == Some(current) {
             return;
         }
-        self.last = Some(current);
-        if self.enabled {
-            let _ = report(out, current);
+        if self.enabled && report(out, current).is_ok() {
+            self.last = Some(current);
         }
     }
 }
@@ -76,6 +75,43 @@ mod tests {
         let mut bytes = Vec::new();
         report(&mut bytes, "working").unwrap();
         assert_eq!(bytes, b"\x1b]7501;state=working:app=elmee\x1b\\");
+    }
+
+    #[test]
+    fn failed_status_reports_are_retried_instead_of_being_marked_sent() {
+        struct FailsOnce(bool);
+
+        impl Write for FailsOnce {
+            fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+                if !self.0 {
+                    self.0 = true;
+                    return Err(io::ErrorKind::BrokenPipe.into());
+                }
+                Ok(bytes.len())
+            }
+
+            fn flush(&mut self) -> io::Result<()> {
+                Ok(())
+            }
+        }
+
+        let mut app = App::new(
+            "local/model".into(),
+            "session.jsonl".into(),
+            Vec::new(),
+            PathBuf::from("/tmp/project"),
+            true,
+        );
+        let mut herdr = Herdr { enabled: true, last: None };
+        let mut out = FailsOnce(false);
+        herdr.sync(&app, &mut out);
+        assert_eq!(herdr.last, None);
+        herdr.sync(&app, &mut out);
+        assert_eq!(herdr.last, Some("idle"));
+        app.busy = true;
+        herdr.sync(&app, &mut out);
+        assert_eq!(herdr.last, Some("working"));
+        herdr.enabled = false;
     }
 
     #[test]

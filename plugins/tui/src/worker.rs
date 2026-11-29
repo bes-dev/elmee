@@ -60,7 +60,10 @@ pub enum Out {
         model: String,
         effort: String,
     },
-    ReasoningEffortChanged(String),
+    ReasoningEffortChanged {
+        effort: String,
+        save_error: Option<String>,
+    },
     Prompts(Vec<Prompt>),
     Branches(Vec<Branch>),
     /// The conversation now stands somewhere else — another session, another
@@ -256,10 +259,12 @@ async fn command_once(command: Cmd, driver: &mut Driver) -> Out {
     }
     if let Cmd::SetReasoningEffort { model, effort } = &command {
         driver.set_reasoning_effort(*effort);
-        elmee_host::remember_reasoning_effort(model, *effort);
-        return Out::ReasoningEffortChanged(
-            effort.map_or_else(|| "auto".to_owned(), |value| value.as_str().to_owned()),
-        );
+        let save_error =
+            elmee_host::remember_reasoning_effort(model, *effort).err().map(|error| error.to_string());
+        return Out::ReasoningEffortChanged {
+            effort: effort.map_or_else(|| "auto".to_owned(), |value| value.as_str().to_owned()),
+            save_error,
+        };
     }
     let command = match command {
         Cmd::Rewind { prompt, restore } => {

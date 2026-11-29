@@ -6,13 +6,39 @@ use std::{env, path::PathBuf};
 
 use elmee_core::{DEFAULT_COMPACT_CHARS, Error, Result, evidence::VerificationLevel};
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReasoningEffortSetting {
+    /// Use the saved machine preference for the selected model, if present.
+    Inherit,
+    /// Explicitly leave the model's default in force.
+    Auto,
+    /// Explicitly request one of the provider's supported levels.
+    Level(elmee_core::provider::ReasoningEffort),
+}
+
+impl ReasoningEffortSetting {
+    pub(super) fn resolve(self, saved: Option<elmee_core::provider::ReasoningEffort>) -> Self {
+        match self {
+            Self::Inherit => saved.map_or(Self::Auto, Self::Level),
+            explicit => explicit,
+        }
+    }
+
+    pub(super) fn effort(self) -> Option<elmee_core::provider::ReasoningEffort> {
+        match self {
+            Self::Level(effort) => Some(effort),
+            Self::Inherit | Self::Auto => None,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Config {
     /// The -m/ELMEE_MODEL spec; the frontend falls back to the registry's
     /// `defaultModel` when absent.
     pub model: Option<String>,
-    /// OpenAI reasoning depth; `None` leaves the model's own default in place.
-    pub reasoning_effort: Option<elmee_core::provider::ReasoningEffort>,
+    /// Explicit CLI/environment setting, or the machine preference when inherited.
+    pub reasoning_effort: ReasoningEffortSetting,
     pub max_steps: usize,
     /// Total tokens a run may spend, 0 for no limit. The one guard that makes
     /// explicitly budgeted unattended operation safe to leave running.
@@ -77,7 +103,7 @@ impl Config {
         let mut model = env::var("ELMEE_MODEL").ok();
         let mut reasoning_effort = match env::var("ELMEE_REASONING_EFFORT") {
             Ok(value) => parse_reasoning_effort(&value)?,
-            Err(_) => None,
+            Err(_) => ReasoningEffortSetting::Inherit,
         };
         let mut max_steps = DEFAULT_MAX_STEPS;
         let mut max_tokens = DEFAULT_MAX_TOKENS;
@@ -226,11 +252,11 @@ fn next_number(args: &mut impl Iterator<Item = String>, name: &str) -> Result<us
     next_value(args, name)?.parse().map_err(|_| Error::Config(format!("{name} must be an integer")))
 }
 
-fn parse_reasoning_effort(value: &str) -> Result<Option<elmee_core::provider::ReasoningEffort>> {
+fn parse_reasoning_effort(value: &str) -> Result<ReasoningEffortSetting> {
     if value == "auto" {
-        return Ok(None);
+        return Ok(ReasoningEffortSetting::Auto);
     }
-    elmee_core::provider::ReasoningEffort::parse(value).map(Some).ok_or_else(|| {
+    elmee_core::provider::ReasoningEffort::parse(value).map(ReasoningEffortSetting::Level).ok_or_else(|| {
         Error::Config(format!(
             "--reasoning-effort must be auto, {}",
             elmee_core::provider::ReasoningEffort::VALUES.join(", ")
@@ -259,7 +285,7 @@ Options:
                                anthropic; falls back to defaultModel, then to
                                whichever model was used last)
   --reasoning-effort LEVEL     OpenAI reasoning depth: auto, none, minimal,
-                               low, medium, high, or xhigh (default: auto)
+                               low, medium, high, or xhigh (default: saved, then auto)
   --list-models                Print every available model spec and exit
   --max-steps N                Runaway guard on model/tool turns
                                (default: 1000; 0 removes it)
@@ -318,11 +344,28 @@ mod tests {
 
     #[test]
     fn reasoning_effort_accepts_openai_levels_and_auto() {
-        assert_eq!(parse_reasoning_effort("auto").unwrap(), None);
+        assert_eq!(parse_reasoning_effort("auto").unwrap(), ReasoningEffortSetting::Auto);
         assert_eq!(
             parse_reasoning_effort("high").unwrap(),
-            Some(elmee_core::provider::ReasoningEffort::High)
+            ReasoningEffortSetting::Level(elmee_core::provider::ReasoningEffort::High)
         );
         assert!(parse_reasoning_effort("maximum").is_err());
+    }
+
+    #[test]
+    fn an_explicit_auto_setting_is_distinct_from_inheriting_the_saved_preference() {
+        assert_ne!(ReasoningEffortSetting::Auto, ReasoningEffortSetting::Inherit);
+    }
+
+    #[test]
+    fn an_explicit_reasoning_setting_takes_precedence_over_the_saved_choice() {
+        use elmee_core::provider::ReasoningEffort::{High, Low};
+
+        assert_eq!(ReasoningEffortSetting::Inherit.resolve(Some(High)), ReasoningEffortSetting::Level(High));
+        assert_eq!(ReasoningEffortSetting::Auto.resolve(Some(High)), ReasoningEffortSetting::Auto);
+        assert_eq!(
+            ReasoningEffortSetting::Level(Low).resolve(Some(High)),
+            ReasoningEffortSetting::Level(Low)
+        );
     }
 }

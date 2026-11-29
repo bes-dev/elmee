@@ -92,7 +92,8 @@ async fn serve_acp(config: Config) -> Result<i32> {
         }
         if let Some((model, effort)) = request.settings {
             config.model = Some(model);
-            config.reasoning_effort = effort;
+            config.reasoning_effort =
+                effort.map_or(config::ReasoningEffortSetting::Auto, config::ReasoningEffortSetting::Level);
         }
         if prepared.replace(true) && request.session.is_none() && config.session.is_some() {
             config.session = Some(match elmee_host::session::fresh(&config.cwd) {
@@ -194,9 +195,7 @@ async fn assemble_with(mut config: Config) -> Result<Assembled> {
         config.prompt = Some(buffer.trim().to_owned());
     }
     let selected = registry::select(&config.cwd, config.model.clone(), elmee_host::last_model())?;
-    if config.reasoning_effort.is_none() {
-        config.reasoning_effort = elmee_host::reasoning_effort(&selected.spec);
-    }
+    config.reasoning_effort = config.reasoning_effort.resolve(elmee_host::reasoning_effort(&selected.spec));
     config.model = Some(selected.spec);
     // A one-shot run asks at once; anything else has a moment first.
     if config.prompt.is_none() {
@@ -350,7 +349,7 @@ async fn compose(
     }
     agent.set_token_budget(config.max_tokens);
     agent.require_verification(config.require_verification);
-    agent.set_reasoning_effort(config.reasoning_effort);
+    agent.set_reasoning_effort(config.reasoning_effort.effort());
     if let Some(objective) = config.goal.clone() {
         agent.plugin_command(elmee_plugin_goal::COMMAND, &objective)?;
     }

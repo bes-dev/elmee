@@ -101,10 +101,6 @@ pub(super) fn cell_lines(cell: &Cell, spinner: usize, cwd: &Path, width: usize) 
             // tool's arguments — so a session read as a list of commands with
             // the thinking whispered between them.
             let mark = Style::default().fg(t().accent);
-            // Some providers send successive bold thought summaries without a
-            // separating newline; split their closing/opening markers so each
-            // summary remains readable instead of becoming one run-on line.
-            let readable = text.replace("****", "**\n**");
             let thought = |mut line: Line| {
                 let mut spans = vec![Span::styled("✻ ".to_owned(), mark)];
                 spans.extend(line.spans.drain(..).map(|mut span| {
@@ -114,11 +110,19 @@ pub(super) fn cell_lines(cell: &Cell, spinner: usize, cwd: &Path, width: usize) 
                 Line::from(spans)
             };
             let kept: Vec<&str> = match done {
-                true => readable.lines().filter(|line| !line.trim().is_empty()).collect(),
+                true => text.lines().filter(|line| !line.trim().is_empty()).collect(),
                 // The tail while it streams, and the whole of it once it stops.
-                false => readable.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect(),
+                false => text.lines().rev().take(8).collect::<Vec<_>>().into_iter().rev().collect(),
             };
-            kept.into_iter().flat_map(super::markdown::render).map(thought).collect()
+            let mut rendered = Vec::new();
+            for line in kept {
+                // Some providers concatenate bold thought summaries without a
+                // separator. Normalize only visible lines, not the full stream
+                // on every redraw, so a growing thought stays cheap to render.
+                let readable = line.replace("****", "**\n**");
+                rendered.extend(super::markdown::render(&readable).into_iter().map(&thought));
+            }
+            rendered
         }
         Cell::Tool { name, arguments, output, ok } => {
             tool_lines(name, arguments, output.as_deref(), *ok, spinner, cwd, width)
