@@ -37,6 +37,46 @@ pub fn remember_model(spec: &str) {
     }
 }
 
+fn reasoning_note() -> Option<PathBuf> {
+    Some(PathBuf::from(std::env::var_os("HOME")?).join(".elmee/reasoning-efforts.json"))
+}
+
+/// The machine-wide reasoning choice for this model, if one was saved.
+pub fn reasoning_effort(spec: &str) -> Option<elmee_core::provider::ReasoningEffort> {
+    reasoning_effort_at(&reasoning_note()?, spec)
+}
+
+fn reasoning_effort_at(note: &Path, spec: &str) -> Option<elmee_core::provider::ReasoningEffort> {
+    let data = fs::read(note).ok()?;
+    let data = serde_json::from_slice::<serde_json::Value>(&data).ok()?;
+    let value = data.get(spec)?.as_str()?;
+    (value != "auto").then(|| elmee_core::provider::ReasoningEffort::parse(value)).flatten()
+}
+
+/// Remember a reasoning choice per model on this machine, independently of
+/// whichever project or session made the choice.
+pub fn remember_reasoning_effort(spec: &str, effort: Option<elmee_core::provider::ReasoningEffort>) {
+    let Some(note) = reasoning_note() else { return };
+    remember_reasoning_effort_at(&note, spec, effort);
+}
+
+fn remember_reasoning_effort_at(
+    note: &Path,
+    spec: &str,
+    effort: Option<elmee_core::provider::ReasoningEffort>,
+) {
+    let mut values = fs::read(note)
+        .ok()
+        .and_then(|data| serde_json::from_slice::<serde_json::Map<String, serde_json::Value>>(&data).ok())
+        .unwrap_or_default();
+    let value = effort.map_or("auto", |effort| effort.as_str());
+    if values.get(spec).and_then(serde_json::Value::as_str) == Some(value) {
+        return;
+    }
+    values.insert(spec.to_owned(), serde_json::Value::String(value.to_owned()));
+    let _ = elmee_plugin_atomic::write_json(note, &values);
+}
+
 fn stored(note: &Path) -> Option<String> {
     let data = fs::read(note).ok()?;
     let model =
@@ -76,5 +116,22 @@ mod tests {
         fs::write(&note, b"not json at all").unwrap();
         assert_eq!(stored(&note), None, "a damaged note is no note, not a failure");
         let _ = fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn reasoning_choices_are_saved_per_model_and_auto_clears_a_previous_choice() {
+        let root = std::env::temp_dir().join(elmee_core::unique("elmee-reasoning-test"));
+        let note = root.join("reasoning-efforts.json");
+        use elmee_core::provider::ReasoningEffort;
+
+        assert_eq!(reasoning_effort_at(&note, "local/alpha"), None);
+        remember_reasoning_effort_at(&note, "local/alpha", Some(ReasoningEffort::High));
+        remember_reasoning_effort_at(&note, "local/beta", Some(ReasoningEffort::Low));
+        assert_eq!(reasoning_effort_at(&note, "local/alpha"), Some(ReasoningEffort::High));
+        assert_eq!(reasoning_effort_at(&note, "local/beta"), Some(ReasoningEffort::Low));
+        remember_reasoning_effort_at(&note, "local/alpha", None);
+        assert_eq!(reasoning_effort_at(&note, "local/alpha"), None);
+        assert_eq!(reasoning_effort_at(&note, "local/beta"), Some(ReasoningEffort::Low));
+        let _ = fs::remove_dir_all(root);
     }
 }

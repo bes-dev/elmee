@@ -1,4 +1,4 @@
-# elmee
+<h1 align="center"><img src="assets/elmee-logo.svg" alt="elmee logo" width="250"></h1>
 
 [![CI](https://github.com/bes-dev/elmee/actions/workflows/ci.yml/badge.svg)](https://github.com/bes-dev/elmee/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)

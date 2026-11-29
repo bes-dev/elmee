@@ -202,6 +202,8 @@ pub struct App {
     /// declared; without it the status line can only show a raw count.
     pub compact_chars: Option<usize>,
     pub model: String,
+    /// The model's current inference-time reasoning depth.
+    pub reasoning_effort: String,
     pub session: String,
     pub identity: String,
     /// Everyone in this project, mine and otherwise — one list.
@@ -270,6 +272,7 @@ impl App {
             context_chars: 0,
             compact_chars: None,
             model,
+            reasoning_effort: "auto".to_owned(),
             session,
             identity: String::new(),
             agents: Vec::new(),
@@ -383,12 +386,14 @@ impl App {
                     picker.index = at.unwrap_or(0);
                 }
             }
-            Out::ModelChanged(model) => {
+            Out::ModelChanged { model, effort } => {
                 self.cells.push(Cell::Info(format!("model → {model}")));
                 self.model = model;
+                self.reasoning_effort = effort;
             }
             Out::ReasoningEffortChanged(effort) => {
                 self.cells.push(Cell::Info(format!("reasoning effort → {effort}")));
+                self.reasoning_effort = effort;
             }
             Out::Prompts(prompts) => {
                 self.recorded = prompts
@@ -671,7 +676,7 @@ impl App {
                     let partial = arguments.rsplit(char::is_whitespace).next().unwrap_or_default();
                     Completion {
                         replacing: partial.len(),
-                        items: argument_values(name, arguments)
+                        items: argument_values(name, arguments, &self.reasoning_effort)
                             .into_iter()
                             .filter(|(value, _)| value.starts_with(partial) && value != partial)
                             .map(|(value, description)| Candidate {
@@ -801,12 +806,17 @@ pub(super) struct Completion {
 /// What a command's arguments can be, where they are a closed set. Nothing
 /// currently is: a path or an entry id is not a set, and pretending it is
 /// would fill the menu with guesses.
-fn argument_values(name: &str, _arguments: &str) -> Vec<(String, String)> {
+fn argument_values(name: &str, _arguments: &str, active: &str) -> Vec<(String, String)> {
     match name {
-        "reasoning" => std::iter::once("auto")
-            .chain(elmee_core::provider::ReasoningEffort::VALUES)
-            .map(|level| (level.to_owned(), String::new()))
-            .collect(),
+        "reasoning" => {
+            let mut values = std::iter::once("auto")
+                .chain(elmee_core::provider::ReasoningEffort::VALUES)
+                .collect::<Vec<_>>();
+            if let Some(index) = values.iter().position(|value| *value == active) {
+                values.rotate_left(index);
+            }
+            values.into_iter().map(|level| (level.to_owned(), String::new())).collect()
+        }
         _ => Vec::new(),
     }
 }

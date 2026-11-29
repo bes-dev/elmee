@@ -12,6 +12,7 @@ mod bottom;
 mod cells;
 mod commands;
 mod dialog;
+mod herdr;
 mod highlight;
 mod input;
 mod keymap;
@@ -70,6 +71,8 @@ pub async fn run(
         options.cwd.clone(),
         options.persistent_session,
     );
+    app.reasoning_effort =
+        driver.reasoning_effort().map_or_else(|| "auto".to_owned(), |effort| effort.as_str().to_owned());
     // A conversation being continued is shown, not merely loaded.
     app.cells.extend(app::transcript(driver.agent.messages()));
     app.context_chars = driver.agent.context_chars();
@@ -158,6 +161,8 @@ fn terminal_size() -> (usize, usize) {
 }
 
 async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> Result<()> {
+    let mut herdr = herdr::Herdr::new();
+    herdr.sync(app);
     let (term_tx, mut term_rx) = mpsc::unbounded_channel();
     std::thread::spawn(move || {
         while let Ok(event) = crossterm::event::read() {
@@ -221,6 +226,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
                         area.invalidate();
                     } else {
                         handle_terminal_event(app, &worker, event);
+                        herdr.sync(app);
                     }
                 }
                 dirty = true;
@@ -231,6 +237,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
                 while let Ok(message) = worker.out.try_recv() {
                     dispatch(app, &worker, message);
                 }
+                herdr.sync(app);
                 if app.busy != was_busy {
                     was_busy = app.busy;
                     if app.busy {

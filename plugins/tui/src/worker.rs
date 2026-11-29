@@ -30,7 +30,10 @@ pub enum Cmd {
     SetModel {
         spec: String,
     },
-    SetReasoningEffort(Option<elmee_core::provider::ReasoningEffort>),
+    SetReasoningEffort {
+        model: String,
+        effort: Option<elmee_core::provider::ReasoningEffort>,
+    },
     NewSession(Option<PathBuf>),
     OpenSession(PathBuf),
     Plugin {
@@ -53,7 +56,10 @@ pub enum Out {
         body: String,
     },
     Models(Vec<String>),
-    ModelChanged(String),
+    ModelChanged {
+        model: String,
+        effort: String,
+    },
     ReasoningEffortChanged(String),
     Prompts(Vec<Prompt>),
     Branches(Vec<Branch>),
@@ -241,10 +247,16 @@ fn forward_runtime(event: RuntimeEvent, out: &mpsc::UnboundedSender<Out>) {
 async fn command_once(command: Cmd, driver: &mut Driver) -> Out {
     if let Cmd::SetModel { spec } = &command {
         driver.set_model(spec);
-        return Out::ModelChanged(spec.clone());
+        let effort = elmee_host::reasoning_effort(spec);
+        driver.set_reasoning_effort(effort);
+        return Out::ModelChanged {
+            model: spec.clone(),
+            effort: effort.map_or_else(|| "auto".to_owned(), |value| value.as_str().to_owned()),
+        };
     }
-    if let Cmd::SetReasoningEffort(effort) = &command {
+    if let Cmd::SetReasoningEffort { model, effort } = &command {
         driver.set_reasoning_effort(*effort);
+        elmee_host::remember_reasoning_effort(model, *effort);
         return Out::ReasoningEffortChanged(
             effort.map_or_else(|| "auto".to_owned(), |value| value.as_str().to_owned()),
         );
@@ -277,7 +289,7 @@ async fn command_once(command: Cmd, driver: &mut Driver) -> Out {
         Cmd::Prompt(_)
         | Cmd::Plugin { .. }
         | Cmd::SetModel { .. }
-        | Cmd::SetReasoningEffort(_)
+        | Cmd::SetReasoningEffort { .. }
         | Cmd::Rewind { .. }
         | Cmd::NewSession(_)
         | Cmd::OpenSession(_) => unreachable!(),

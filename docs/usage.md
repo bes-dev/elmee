@@ -167,6 +167,18 @@ title alone. Colours are roles in `~/.elmee/theme.json` or the project's
 `muted`, `border`, `warning`, `success`, `error`, `keyword`, `agent` and
 `user_bg`, the background behind what you said (`"reset"` for none).
 
+When elmee's interactive terminal UI runs in a [Herdr](https://herdr.dev)
+pane, it reports idle, working and waiting-for-input states to Herdr, keeps the
+current session's resume command up to date, and releases the pane when it
+exits. Outside Herdr, it does nothing.
+
+Herdr gets an agent's icon from its local program catalog, not from the state
+report. To show elmee's gray brain mark in the sidebar, install
+`assets/elmee-icon.svg` as `icons/elmee.svg` in Herdr's app directory and add
+`{"programs":{"elmee":{"name":"elmee","icon":"icons/elmee.svg","tint":false}}}`
+to its `programs.json` (by default `~/.config/herdr-app/programs.json`). Restart
+Herdr after adding the entry so its program catalog loads the icon.
+
 Type `/` for the live command menu. `Enter` on the start of a name runs the
 highlighted command — or completes it and waits, when it takes an argument —
 and `Tab` only completes. Reports that only read (`/usage`, `/agents`,

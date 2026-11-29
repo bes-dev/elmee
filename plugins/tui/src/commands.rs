@@ -175,7 +175,7 @@ pub fn route(app: &mut App, line: &str) -> Action {
                     }
                 },
             };
-            Action::Worker(Cmd::SetReasoningEffort(effort))
+            Action::Worker(Cmd::SetReasoningEffort { model: app.model.clone(), effort })
         }
         "usage" => {
             app.panel = Some(Panel::new("usage", usage_report(app)));

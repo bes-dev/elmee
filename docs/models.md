@@ -57,6 +57,10 @@ endpoints are asked at once and each has three seconds to answer. No model
 names are compiled into the binary — a subscription's catalogue is the list,
 so a model that appeared this week needs no release here.
 
+The terminal's `/reasoning` choice is remembered per model for this machine in
+`~/.elmee/reasoning-efforts.json`. It follows the model when switching models
+or starting another project; `auto` leaves that model's own default in force.
+
 Endpoints that state a model's context window are believed, and what they said
 is kept in `~/.elmee/model-catalogue.json` so the next start knows it without a
 request: startup never needs the network. That number decides the compaction

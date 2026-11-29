@@ -81,9 +81,12 @@ pub(super) fn status_line(app: &App, width: usize) -> Line {
     // state chip: it is what a person has just changed and what makes an answer
     // readable, while the name this agent answers to changes once a session.
     let tails = [
-        format!("{identity}· {context} · {} · {} {queued}", app.model, app.session),
-        format!("{identity}· {context} · {} {queued}", app.model),
-        format!("· {context} · {} {queued}", app.model),
+        format!(
+            "{identity}· {context} · {} · {} · reason:{} {queued}",
+            app.model, app.session, app.reasoning_effort
+        ),
+        format!("{identity}· {context} · {} · reason:{} {queued}", app.model, app.reasoning_effort),
+        format!("· {context} · {} · reason:{} {queued}", app.model, app.reasoning_effort),
         format!("· {context} "),
     ];
     // Past the narrowest fallback there is nothing left to give up, so what
@@ -224,10 +227,12 @@ mod tests {
             false,
         );
         app.identity = "agent-1w742r6lt136t".into();
+        app.reasoning_effort = "high".into();
         let rendered = |width| {
             status_line(&app, width).spans.iter().map(|span| span.content.to_string()).collect::<String>()
         };
         assert!(rendered(120).contains("lmstudio/qwen3.8-27b-mlx"));
+        assert!(rendered(120).contains("reason:high"));
         // The window that reported this: dropping a count of nobody is what
         // buys the model its room back at eighty columns.
         let reported = rendered(78);

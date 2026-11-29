@@ -194,6 +194,9 @@ async fn assemble_with(mut config: Config) -> Result<Assembled> {
         config.prompt = Some(buffer.trim().to_owned());
     }
     let selected = registry::select(&config.cwd, config.model.clone(), elmee_host::last_model())?;
+    if config.reasoning_effort.is_none() {
+        config.reasoning_effort = elmee_host::reasoning_effort(&selected.spec);
+    }
     config.model = Some(selected.spec);
     // A one-shot run asks at once; anything else has a moment first.
     if config.prompt.is_none() {

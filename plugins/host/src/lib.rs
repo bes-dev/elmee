@@ -28,5 +28,5 @@ pub mod session;
 
 pub use driver::Driver;
 pub use events::{ChildEvent, Options, Participant, Responder, RuntimeEvent, Steerer, TaskView};
-pub use preference::{last_model, remember_model};
+pub use preference::{last_model, reasoning_effort, remember_model, remember_reasoning_effort};
 pub use runtime::{Runtime, host_tools};
