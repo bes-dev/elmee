@@ -34,10 +34,10 @@ struct Snapshot {
 
 impl Herdr {
     pub(super) fn new() -> Self {
-        let enabled = std::env::var("HERDR_ENV").ok().as_deref() == Some("1")
-            && std::env::var_os("HERDR_SOCKET_PATH").is_some();
-        let command = enabled.then(|| std::env::var_os("HERDR_BIN_PATH").map(PathBuf::from)).flatten();
-        let pane = enabled.then(|| std::env::var_os("HERDR_PANE_ID")).flatten();
+        let (command, pane) = match context(|key| std::env::var_os(key)) {
+            Some((command, pane)) => (Some(command), Some(pane)),
+            None => (None, None),
+        };
         let (reports, thread) = match (&command, &pane) {
             (Some(_), Some(_)) => {
                 let (sender, receiver) = mpsc::channel::<Vec<OsString>>();
@@ -118,6 +118,13 @@ impl Herdr {
     }
 }
 
+fn context(read: impl Fn(&str) -> Option<OsString>) -> Option<(PathBuf, OsString)> {
+    if read("HERDR_ENV")?.as_os_str() != "1" {
+        return None;
+    }
+    Some((PathBuf::from("herdr"), read("HERDR_PANE_ID")?))
+}
+
 fn state(app: &App) -> &'static str {
     if app.dialog.is_some() || !app.pending_dialogs.is_empty() {
         "blocked"
@@ -169,6 +176,25 @@ fn next_sequence() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn herdr_context_uses_the_documented_pane_environment_and_cli_from_path() {
+        let read = |key: &str| match key {
+            "HERDR_ENV" => Some(OsString::from("1")),
+            "HERDR_PANE_ID" => Some(OsString::from("w1:p2")),
+            _ => None,
+        };
+        assert_eq!(context(read), Some((PathBuf::from("herdr"), OsString::from("w1:p2"))));
+    }
+
+    #[test]
+    fn herdr_context_is_disabled_outside_a_managed_pane() {
+        let read = |key: &str| match key {
+            "HERDR_ENV" => Some(OsString::from("1")),
+            _ => None,
+        };
+        assert_eq!(context(read), None);
+    }
 
     #[test]
     fn herdr_state_tracks_work_and_waits_for_the_person() {
