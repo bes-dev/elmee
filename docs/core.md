@@ -19,7 +19,6 @@ The turn state machine. `Agent` owns:
 - the system prompt and active `Session`;
 - the resolved `Registry`;
 - workspace capability and evidence manifest;
-- live plan state;
 - token counters, optional shared ledger and compaction threshold;
 - pending application barriers and finish-gate repetition state.
 
@@ -29,7 +28,7 @@ budgeting and `agent/compaction.rs` keeps room in the context. `agent/answers.rs
 kernel tools and plugin completion claims.
 
 The module emits `AgentEvent` values rather than calling a UI. Frontends decide
-how text, reasoning, tool progress, plans, compaction and model usage are
+how text, reasoning, tool progress, compaction and model usage are
 presented.
 
 ### `builder.rs`
@@ -132,15 +131,6 @@ The process plugin understands command ecosystems and supplies neutral
 tree fingerprint to what counts as proof. A command the model ran does not, so
 it is recorded without one: a fingerprint is two `git` runs.
 
-### `plan.rs`
-
-Loop-owned live plan state. It validates plan transitions, tracks open and
-completed steps and exposes an event representation to the frontend. Plan data
-is carried through compaction because it is part of active turn control.
-
-This is not standing product intent. Long-lived objectives and their
-continuation policy live in `plugins/goal`.
-
 ### `text.rs`
 
 Small provider-independent text boundary utilities:
@@ -168,7 +158,7 @@ behavior.
 
 ## Kernel tools
 
-`plan` and `ask_user` participate in the same global definition namespace as
+`ask_user` participates in the same global definition namespace as
 handler tools:
 
 - collisions are rejected;

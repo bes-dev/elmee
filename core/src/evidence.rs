@@ -55,8 +55,8 @@ impl VerificationLevel {
 /// The kind of entry that records a command the model ran. It says the
 /// command finished well, which is a fact — and a level, which is a guess
 /// from the words in the command line: `echo cargo test` reads like a test
-/// run and tests nothing. So it is kept, a plan step may cite it as having
-/// run, and it never satisfies a required level of verification. Only what
+/// run and tests nothing. The observation is kept, but it never satisfies
+/// a required level of verification. Only what
 /// the harness ran itself as a configured check, or checked independently,
 /// does that — and only that is bound to a tree, because hashing one is two
 /// `git` runs that would otherwise stand in front of every command.

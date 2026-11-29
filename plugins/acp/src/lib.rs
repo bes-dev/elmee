@@ -678,9 +678,7 @@ async fn dispatch(
         // line answers with the tree as it is afterwards.
         "_session/history" | "_session/checkout" => {
             let pool = server.sessions.borrow();
-            let Some((session, open)) =
-                field("sessionId").and_then(|session| Some((session, pool.get(session)?)))
-            else {
+            let Some(open) = field("sessionId").and_then(|session| pool.get(session)) else {
                 return answer(server, error(INVALID_PARAMS, "unknown session"));
             };
             let Ok(mut driver) = open.driver.try_borrow_mut() else {
@@ -694,7 +692,6 @@ async fn dispatch(
                 if let Err(reason) = moved {
                     return answer(server, error(INVALID_PARAMS, &reason));
                 }
-                server.client.update(session, json!({ "sessionUpdate": "plan", "entries": [] }));
             }
             answer(server, history(&driver));
         }

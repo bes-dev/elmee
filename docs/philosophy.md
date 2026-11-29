@@ -49,7 +49,6 @@ Core admits only behavior required to define one provider-neutral agent turn:
 - message and session semantics;
 - the host interaction boundary;
 - context compaction;
-- loop-owned plan state;
 - evidence bound to the current workspace state;
 - the three-role composition contract;
 - tiny dependency-free boundary primitives.
@@ -58,12 +57,8 @@ The test is not whether a feature is important. Project memory and standing
 objectives are important, but a valid agent loop can exist without them, so
 they are plugins.
 
-There are two intentional kernel tools:
-
-- `plan` manipulates the loop's live plan and emits plan events;
-- `ask_user` performs the loop's human interaction round trip.
-
-Their schemas live beside their implementation in `core/agent`. A schema must
+The kernel tool `ask_user` performs the loop's human interaction round trip.
+Its schema lives beside its implementation in `core/agent`. A schema must
 never be declared in a plugin while execution is secretly intercepted by core.
 
 ## What must not enter core

@@ -73,8 +73,8 @@ plugin needs of another it is handed by the composition root, as a
 constructor argument. Independent plugin declarations commute: rearranging their
 installation calls must not alter the resolved behavior.
 
-The kernel includes two model tools, `plan` and `ask_user`, because only the
-turn loop can access their private state. Standing goals, project memory and
+The kernel includes `ask_user` because only the turn loop can reach the
+person behind the frontend. Standing goals, project memory and
 every other product feature remain plugins.
 
 ## Vocabulary

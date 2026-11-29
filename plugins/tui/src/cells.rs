@@ -214,7 +214,7 @@ fn tool_lines(
         (None, _) => String::new(),
         _ if stopped => "  stopped".to_owned(),
         (_, Some(code)) if code != 0 => format!("  exit {code}"),
-        _ if failed || rows == 0 || matches!(name, "plan" | "ask_user" | "apply_patch") => String::new(),
+        _ if failed || rows == 0 || matches!(name, "ask_user" | "apply_patch") => String::new(),
         _ => format!("  {rows} {}", if rows == 1 { "line" } else { "lines" }),
     };
     let mut subject = subject(name, arguments, output, cwd);
@@ -277,7 +277,7 @@ fn label(name: &str) -> String {
 
 /// What a tool was about, said the way a person would: the command, the path
 /// — a link a terminal can open — the files a patch touches and by how much,
-/// how far a plan has come, or what was answered.
+/// or what was answered.
 fn subject(name: &str, arguments: &str, output: Option<&str>, cwd: &Path) -> Span {
     let muted = Style::default().fg(t().muted);
     let value: serde_json::Value = serde_json::from_str(arguments).unwrap_or_default();
@@ -285,14 +285,6 @@ fn subject(name: &str, arguments: &str, output: Option<&str>, cwd: &Path) -> Spa
     match name {
         "read" | "view_image" | "upload" => text("path").map(|path| linked(path, cwd, muted)),
         "apply_patch" => text("patch").map(|patch| patched(patch, cwd, muted)),
-        "plan" => value.get("steps").and_then(|steps| steps.as_array()).map(|steps| {
-            let is = |step: &&serde_json::Value, status: &str| step["status"].as_str() == Some(status);
-            let done = steps.iter().filter(|step| is(step, "done")).count();
-            let doing = steps.iter().find(|step| is(step, "doing"));
-            let doing = doing.and_then(|step| step.get("step")?.as_str()).unwrap_or_default();
-            let now = if doing.is_empty() { String::new() } else { format!(" · {doing}") };
-            Span::styled(format!("{done}/{}{now}", steps.len()), muted)
-        }),
         "ask_user" => Some(Span::styled(answered(&value, output), muted)),
         _ => None,
     }
@@ -644,11 +636,6 @@ mod tests {
         let edit = row("apply_patch", serde_json::json!({ "patch": patch }), Some("Applied"), true);
         assert_eq!(edit[0], "✔ apply_patch src/a.rs +2 −1");
         assert_eq!(edit[1..], ["  │ -old", "  │ +new", "  │ +more"], "and the edit itself is shown beneath");
-
-        let steps = serde_json::json!({ "steps": [
-            { "step": "read", "status": "done" }, { "step": "write", "status": "doing" }, { "step": "check" },
-        ] });
-        assert_eq!(row("plan", steps, Some("1/3 done"), true), ["✔ plan 1/3 · write"]);
 
         let question = serde_json::json!({ "questions": [{ "header": "Scope", "question": "How far?" }] });
         let answer = r#"{"answers":{"How far?":"This file"}}"#;

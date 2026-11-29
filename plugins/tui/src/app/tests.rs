@@ -6,10 +6,6 @@
 
 use super::*;
 
-fn step(text: &str, status: elmee_core::plan::Status) -> elmee_core::plan::Step {
-    elmee_core::plan::Step { step: text.into(), status, proof: None, proven: false }
-}
-
 #[test]
 fn a_failed_global_reasoning_save_is_reported_without_undoing_the_live_choice() {
     let mut app = App::new("m".into(), "s".into(), Vec::new(), std::env::temp_dir(), false);
@@ -137,48 +133,10 @@ fn busy_app() -> App {
     app
 }
 
-/// A plan that deletes what it finished loses the shape of the work: the
-/// reader is left with a remainder and no memory of what it is the remainder
-/// of. Finished steps stay, struck through, and only give way when a long plan
-/// runs out of footer.
-#[test]
-fn a_finished_step_stays_in_the_plan_struck_through() {
-    use crate::text::Modifier;
-    use elmee_core::plan::Status;
-    let mut app = App::new("m".into(), "s".into(), Vec::new(), std::env::temp_dir(), false);
-    app.plan = vec![step("read the parser", Status::Done), step("rewrite it", Status::Doing)];
-
-    let lines = super::super::status::plan_lines(&app, 90);
-    let struck: Vec<&str> = lines
-        .iter()
-        .flat_map(|line| line.spans.iter())
-        .filter(|span| span.style.add_modifier.contains(Modifier::CROSSED_OUT))
-        .map(|span| span.content.as_ref())
-        .collect();
-    assert_eq!(struck.len(), 1, "exactly the finished step is struck through");
-    assert!(struck[0].contains("read the parser"), "{struck:?}");
-    let all: String =
-        lines.iter().flat_map(|line| line.spans.iter().map(|span| span.content.to_string())).collect();
-    assert!(all.contains("plan · 1/2") && all.contains("rewrite it"), "{all}");
-
-    // A plan longer than the footer gives up its oldest finished steps first,
-    // never a step that is still open.
-    app.plan = (0..9)
-        .map(|index| step(&format!("step {index}"), if index < 6 { Status::Done } else { Status::Pending }))
-        .collect();
-    let shown: String = super::super::status::plan_lines(&app, 90)
-        .iter()
-        .flat_map(|line| line.spans.iter().map(|span| span.content.to_string()))
-        .collect();
-    assert!(!shown.contains("step 0") && !shown.contains("step 2"), "the earliest done ones went: {shown}");
-    assert!(shown.contains("step 5") && shown.contains("step 8"), "everything open stayed: {shown}");
-    assert!(shown.contains("plan · 6/9"), "and the count still says what left: {shown}");
-}
-
 /// Built by rendering real frames and reading them: the narrow cases are
 /// where an interface stops being one, and every defect this catches was
-/// found that way — a plan chopped mid-word, a model name chopped
-/// mid-word, and a task's age printed as ten digits of raw seconds.
+/// found that way — a model name chopped mid-word and a task's age printed
+/// as ten digits of raw seconds.
 #[test]
 fn nothing_is_cut_without_saying_so_however_narrow_the_window() {
     use elmee_host::{Participant, TaskView};
@@ -191,10 +149,6 @@ fn nothing_is_cut_without_saying_so_however_narrow_the_window() {
     );
     app.identity = "agent-1".into();
     app.busy = true;
-    app.plan = vec![
-        step("read the parser", elmee_core::plan::Status::Done),
-        step("rewrite the tokenizer to handle nested fences", elmee_core::plan::Status::Doing),
-    ];
     app.agents = vec![
         Participant {
             name: "architecture-audit".into(),
@@ -702,9 +656,8 @@ fn a_conversation_moved_to_is_shown_as_it_stands() {
     assert_eq!(cells.len(), 1 + SHOWN_PROMPTS);
 
     let mut app = App::new("m".into(), "s".into(), Vec::new(), std::env::temp_dir(), true);
-    app.plan = serde_json::from_str(r#"[{"step":"old"}]"#).unwrap();
     app.apply(Out::Moved { session: None, messages, draft: Some("fix it".into()), note: "went back".into() });
-    assert!(app.clear_screen && app.plan.is_empty(), "the screen and the plan belonged to where it stood");
+    assert!(app.clear_screen, "the screen belonged to where it stood");
     assert_eq!(app.editor.text(), "fix it");
     assert!(matches!(app.after_clear.last(), Some(Cell::Info(note)) if note == "went back"));
 }

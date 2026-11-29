@@ -25,7 +25,6 @@ per durable conversation, keep each on one local task and route messages to it.
 | --- | --- | --- |
 | Active conversation tree | core `Session` | session JSONL adapter |
 | Completion evidence | core `EvidenceManifest` | none: in memory, per run |
-| Live plan | core `Agent` | conversation/compaction context |
 | Project memory | project plugin | workspace `.elmee/memory` |
 | Shared billed-token total | core budget | append-only token ledger |
 | Working-tree checkpoints | snapshot plugin | external Git directory |
@@ -80,8 +79,8 @@ summary:
    failed, next), and an earlier summary is updated rather than summarized
    again;
 3. what a summary loses first is carried by the harness instead of trusted to
-   it: every user prompt word for word, the files changed (read off the
-   applied patches by the tools plugin), and the open steps of the plan;
+   it: every user prompt word for word and the files changed (read off the
+   applied patches by the tools plugin);
 4. compaction middleware may take notes out of the summary first;
 5. a system entry records the summary and how many entries stay verbatim.
 

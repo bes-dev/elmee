@@ -149,7 +149,7 @@ words. A tool call is one row — what was done and how it went — and a run of
 them stands together as one block. An edit names its file, a link a terminal
 can open, with the lines it added and removed and the first of its diff
 beneath; a command that failed shows its exit status and the end of what it
-printed; a plan shows how far it has come and a question what was answered.
+printed; a question shows what was answered.
 The status line says what the agent is waiting on — the model, or a tool by
 name — and each frame is one synchronized update, so nothing tears.
 

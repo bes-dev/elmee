@@ -2,7 +2,7 @@
 //!
 //! Most tools are the tool set's: they touch the project and need nothing but
 //! their arguments. These need something only the loop has — the person at the
-//! other end, the live plan, or completion policy — so they are intercepted
+//! other end or completion policy — so they are intercepted
 //! before the tool set sees them. That is the whole rule for what belongs here.
 
 use super::{Agent, AgentEvent, Message, Session};
@@ -14,115 +14,63 @@ use crate::{
 };
 
 const ASK_USER: &str = "ask_user";
-const PLAN: &str = "plan";
 
 /// Model-facing declarations for operations implemented by the loop itself.
 /// Keeping schema and execution together makes their kernel ownership honest.
 pub(super) fn definitions(interactive: bool) -> Vec<serde_json::Value> {
-    let mut tools = vec![
-        serde_json::json!({
-            "type": "function",
-            "function": {
-                "name": PLAN,
-                "description": "Record the steps of a long piece of work. Call it with the whole plan each time; it replaces the previous one. Exactly one step is `doing` at a time, and a step becomes `done` only when it is wholly finished. When a command proves a step is done, put that command in `proof`.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"steps": {"type": "array", "minItems": 1, "items": {
-                        "type": "object",
-                        "properties": {
-                            "step": {"type": "string"},
-                            "status": {"type": "string", "enum": ["pending", "doing", "done"]},
-                            "proof": {"type": "string"}
-                        },
-                        "required": ["step"]
-                    }}},
-                    "required": ["steps"]
-                }
-            }
-        }),
-        serde_json::json!({
-            "type": "function",
-            "function": {
-                "name": ASK_USER,
-                "description": "Ask the user one to four focused questions; use only when the answer materially changes the work",
-                "parameters": {
-                    "type": "object",
-                    "properties": {"questions": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
-                        "type": "object",
-                        "properties": {
-                            "question": {"type": "string"},
-                            "header": {"type": "string"},
-                            "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {
-                                "type": "object",
-                                "properties": {
-                                    "label": {"type": "string"},
-                                    "description": {"type": "string"}
-                                },
-                                "required": ["label", "description"]
-                            }},
-                            "multiSelect": {"type": "boolean"}
-                        },
-                        "required": ["question", "header", "options"]
-                    }}},
-                    "required": ["questions"]
-                }
-            }
-        }),
-    ];
     if !interactive {
-        tools.retain(|tool| tool["function"]["name"] != ASK_USER);
+        return Vec::new();
     }
-    tools
+    vec![serde_json::json!({
+        "type": "function",
+        "function": {
+            "name": ASK_USER,
+            "description": "Ask the user one to four focused questions; use only when the answer materially changes the work",
+            "parameters": {
+                "type": "object",
+                "properties": {"questions": {"type": "array", "minItems": 1, "maxItems": 4, "items": {
+                    "type": "object",
+                    "properties": {
+                        "question": {"type": "string"},
+                        "header": {"type": "string"},
+                        "options": {"type": "array", "minItems": 2, "maxItems": 4, "items": {
+                            "type": "object",
+                            "properties": {
+                                "label": {"type": "string"},
+                                "description": {"type": "string"}
+                            },
+                            "required": ["label", "description"]
+                        }},
+                        "multiSelect": {"type": "boolean"}
+                    },
+                    "required": ["question", "header", "options"]
+                }}},
+                "required": ["questions"]
+            }
+        }
+    })]
 }
 
 impl Agent {
     pub(super) fn answers(&self, call: &ToolCall) -> bool {
         self.plugins.completion_claim(call).is_some()
-            || (matches!(call.function.name.as_str(), ASK_USER | PLAN)
-                && self.plugins.has_tool(&call.function.name))
-    }
-
-    /// Record what the agent is working through, and check what can be checked
-    /// about it. The plan lives here; the event is how anyone else finds out.
-    fn plan<F: FnMut(AgentEvent)>(&mut self, call: &ToolCall, on_event: &mut F) -> String {
-        let steps = serde_json::from_str::<serde_json::Value>(&call.function.arguments)
-            .ok()
-            .and_then(|args| serde_json::from_value::<Vec<crate::plan::Step>>(args["steps"].clone()).ok())
-            .unwrap_or_default();
-        match crate::plan::apply(steps, &self.evidence) {
-            Err(error) => format!("Error: {error}"),
-            Ok((steps, report)) => {
-                self.plan = steps.clone();
-                on_event(AgentEvent::Plan { steps });
-                report
-            }
-        }
+            || (call.function.name == ASK_USER && self.plugins.has_tool(ASK_USER))
     }
 
     /// `Some` when this is one of the calls the loop answers itself.
-    pub(super) async fn answer<F, I>(
+    pub(super) async fn answer<I: Interactor>(
         &mut self,
         call: &ToolCall,
-        on_event: &mut F,
         interactor: &mut I,
-    ) -> Option<String>
-    where
-        F: FnMut(AgentEvent) + Send,
-        I: Interactor,
-    {
+    ) -> Option<String> {
         if let Some(claim) = self.plugins.completion_claim(call) {
             return Some(self.claim_completion(call, &claim, interactor).await);
         }
-        if matches!(call.function.name.as_str(), ASK_USER | PLAN)
-            && !self.plugins.has_tool(&call.function.name)
-        {
-            return None;
+        if call.function.name == ASK_USER && self.plugins.has_tool(ASK_USER) {
+            Some(ask_user(call, interactor).await)
+        } else {
+            None
         }
-        Some(match call.function.name.as_str() {
-            ASK_USER => ask_user(call, interactor).await,
-            PLAN => self.plan(call, on_event),
-            _ => return None,
-        })
     }
 
     /// Accept or refuse a claim that the objective is met.

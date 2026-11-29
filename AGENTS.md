@@ -18,7 +18,7 @@ has to pay for itself.
 
 ```text
 core/                 the provider-neutral turn loop: agent, session tree,
-                      plugin registry, evidence, plan. No async runtime, no
+                      plugin registry, evidence. No async runtime, no
                       HTTP, no frontend, no concrete provider.
 plugins/<name>/       one capability or adapter each (see docs/components.md)
 apps/elmee/           the composition root and the installed binary

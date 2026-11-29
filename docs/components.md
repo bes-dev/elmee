@@ -269,7 +269,7 @@ from becoming loop invariants.
 
 Implements the interactive inline terminal surface. Finished output remains in
 normal scrollback; an OS input thread feeds the async local runtime through
-channels. It renders streamed text, reasoning, tool state, plans, dialogs,
+channels. It renders streamed text, reasoning, tool state, dialogs,
 commands and background agents. It depends on the terminal alone: its styled
 text is five types of its own, drawn to ANSI by its own renderer, which is
 also what lets it wrap between words, mark links and diff the live area a row

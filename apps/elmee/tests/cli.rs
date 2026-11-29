@@ -126,8 +126,9 @@ fn a_headless_run_announces_its_protocol_and_reports_a_result() {
     let _ = server.join();
 
     let request = observed.lock().unwrap().clone().unwrap();
-    assert!(!request["tools"].as_array().unwrap().iter().any(|tool| tool["function"]["name"] == "ask_user"));
-    assert!(request["tools"].as_array().unwrap().iter().any(|tool| tool["function"]["name"] == "view_image"));
+    let tools = request["tools"].as_array().unwrap();
+    assert!(!tools.iter().any(|tool| matches!(tool["function"]["name"].as_str(), Some("ask_user" | "plan"))));
+    assert!(tools.iter().any(|tool| tool["function"]["name"] == "view_image"));
 
     let records: Vec<serde_json::Value> =
         stdout.lines().filter_map(|line| serde_json::from_str(line).ok()).collect();

@@ -596,28 +596,6 @@ async fn returns_structured_question_answers_to_the_model() {
     );
 }
 
-/// A finished plan does not hang over the next piece of work. It used to: the
-/// frontend held the only copy and nothing cleared it.
-#[tokio::test]
-async fn a_finished_plan_is_dropped_when_new_work_starts() {
-    let cwd = scratch("plan-cleared");
-    let done = r#"{"steps":[{"step":"one","status":"done"}]}"#;
-    let plan = calling(vec![ToolCall::new("p", "plan", done)]);
-    let turns = [plan, AssistantTurn::text("first"), AssistantTurn::text("second")];
-    let mut agent = agent(turns, Session::memory(), &cwd);
-    let mut sizes = Vec::new();
-    let mut watch = |event| {
-        if let AgentEvent::Plan { steps } = event {
-            sizes.push(steps.len());
-        }
-    };
-    agent.run("do it".into(), &mut watch).await.unwrap();
-    agent.run("something else".into(), &mut watch).await.unwrap();
-    assert_eq!(sizes, vec![1, 0], "recorded once, then cleared — and the frontend told so");
-    assert!(agent.plan.is_empty());
-    let _ = fs::remove_dir_all(cwd);
-}
-
 /// Old tool output is given up before anything is summarized, and where that
 /// frees enough no request is spent at all.
 #[tokio::test]

@@ -309,9 +309,6 @@ pub(super) fn rewind(server: &Connection, id: Option<Value>, params: &Value) {
         }
         let answer = match outcome {
             Ok(prompt) => {
-                if prompt.is_some() {
-                    client.update(&session, json!({ "sessionUpdate": "plan", "entries": [] }));
-                }
                 let mut tree = history(&driver.borrow());
                 tree["prompt"] = json!(prompt);
                 Ok(tree)

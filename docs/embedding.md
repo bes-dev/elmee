@@ -130,7 +130,8 @@ turn nobody prompted that failed — is a `notice`. With `subagents`, each child
 is announced on its parent's session and then streams under its own session
 id, in the words it used: a child is another process speaking this protocol,
 so nothing is translated. Every `tool_call` carries the tool's `name` beside
-the title a person reads.
+the title a person reads. Tool lifecycle updates describe work in progress;
+elmee does not emit structured `plan` updates.
 
 ## Clients in one file
 

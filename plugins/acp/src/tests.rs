@@ -88,32 +88,6 @@ fn a_finished_tool_call_reports_its_outcome() {
     assert_eq!(ended(false)["status"], "failed");
 }
 
-/// Our plan carries a citation the protocol has no field for. It goes in
-/// `_meta`, which is where the specification puts what it does not model —
-/// dropping it would lose the only thing that makes "done" mean anything.
-#[test]
-fn a_plan_keeps_its_proof_where_the_protocol_allows_extras() {
-    let step = |text: &str, status, proof: Option<&str>| elmee_core::plan::Step {
-        step: text.into(),
-        status,
-        proof: proof.map(str::to_owned),
-        proven: proof.is_some(),
-    };
-    let plan = of(&elmee_core::AgentEvent::Plan {
-        steps: vec![
-            step("wire it up", elmee_core::plan::Status::Done, Some("cargo test")),
-            step("ship", elmee_core::plan::Status::Doing, None),
-        ],
-    })
-    .unwrap();
-
-    assert_eq!(plan["sessionUpdate"], "plan");
-    assert_eq!(plan["entries"][0]["status"], "completed");
-    assert_eq!(plan["entries"][1]["status"], "in_progress");
-    assert_eq!(plan["entries"][0]["_meta"]["elmee"]["proof"], "cargo test");
-    assert_eq!(plan["entries"][0]["_meta"]["elmee"]["proven"], true);
-}
-
 /// Text and thinking are different channels in the protocol, and an editor
 /// draws them differently. Everything else a turn emits has no counterpart,
 /// and inventing one would give clients something to learn to ignore.

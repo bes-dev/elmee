@@ -14,13 +14,6 @@ use crate::{
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum AgentEvent {
-    /// The whole plan, every time it changes, including when it empties. The
-    /// agent owns it; a frontend draws what it is sent and keeps no opinion of
-    /// its own, because two copies and no way to clear either is how a
-    /// half-finished plan came to hang over three unrelated tasks.
-    Plan {
-        steps: Vec<crate::plan::Step>,
-    },
     Text {
         text: String,
     },
@@ -94,7 +87,6 @@ pub struct Agent {
     /// spend another full request on a summary that cannot help.
     compaction_is_futile: bool,
     /// What the agent is working through. The single copy.
-    plan: Vec<crate::plan::Step>,
     /// Total tokens this agent may spend before it stops, or 0 for no limit.
     /// Checked before every request, because the only reliable moment to not
     /// spend money is before spending it.
@@ -154,7 +146,6 @@ impl Agent {
             measured: None,
             schema_chars,
             compaction_is_futile: false,
-            plan: Vec::new(),
             token_budget: 0,
             token_ledger,
             evidence,
@@ -309,14 +300,6 @@ impl Agent {
             // A repeated finish-gate complaint may let one stuck turn end, but
             // that escape never carries into fresh user work.
             self.last_gate = None;
-            // New work: a plan that is finished has nothing left to say about
-            // it, and leaving it up is how the footer came to describe a task
-            // three prompts old. An unfinished one stays — the person may be
-            // carrying on with it.
-            if !self.plan.is_empty() && self.plan.iter().all(|step| !step.open()) {
-                self.plan.clear();
-                on_event(AgentEvent::Plan { steps: Vec::new() });
-            }
             self.session.push(message)?;
         }
         if background_only && self.inject_background(interactor)? == 0 {
@@ -560,7 +543,7 @@ impl Agent {
             // Loop-owned control calls and a plugin's completion claim need
             // private turn state, so the loop answers them before ordinary
             // handlers run.
-            if let Some(result) = self.answer(&call, on_event, interactor).await {
+            if let Some(result) = self.answer(&call, interactor).await {
                 emit_tool(&call, result, on_event, &mut self.session)?;
                 continue;
             }
@@ -654,8 +637,7 @@ impl Agent {
                 && let Some(evidence) = outcome.evidence
             {
                 // No tree hash: it would cost two `git` runs in front of
-                // every command, to date a record that proves nothing and that
-                // a plan cites by its command line alone.
+                // every command, to date a record that proves nothing.
                 self.evidence.record(
                     crate::evidence::OBSERVED,
                     format!("{} completed successfully", evidence.command),
@@ -745,27 +727,20 @@ impl Agent {
         self.session.branches()
     }
 
-    /// Continue from the end of another branch. The plan belonged to the
-    /// branch being left.
+    /// Continue from the end of another branch.
     pub fn checkout(&mut self, id: u64) -> Result<()> {
-        self.session.checkout(id)?;
-        self.plan.clear();
-        Ok(())
+        self.session.checkout(id)
     }
 
     /// Go back to just before a prompt and return it for editing.
     pub fn rewind(&mut self, id: u64) -> Result<crate::session::Prompt> {
-        let prompt = self.session.rewind(id)?;
-        self.plan.clear();
-        Ok(prompt)
+        self.session.rewind(id)
     }
 
     /// Drop the active context (a fresh branch from the session root); the
     /// system prompt is re-inserted on the next turn.
     pub fn clear(&mut self) -> Result<()> {
-        self.session.reset()?;
-        self.plan.clear();
-        Ok(())
+        self.session.reset()
     }
 
     /// Whether the step guard, not the agent, ended the last turn.

@@ -209,7 +209,6 @@ pub struct App {
     /// Everyone in this project, mine and otherwise — one list.
     pub agents: Vec<Participant>,
     /// What the agent said it is working through, if it said.
-    pub plan: Vec<elmee_core::plan::Step>,
     pub queued: VecDeque<String>,
     pub commands: Vec<Command>,
     /// Project files for `@` completion; filled on the first mention.
@@ -276,7 +275,6 @@ impl App {
             session,
             identity: String::new(),
             agents: Vec::new(),
-            plan: Vec::new(),
             queued: VecDeque::new(),
             commands,
             files: Vec::new(),
@@ -443,7 +441,6 @@ impl App {
                     self.session = session;
                 }
                 self.picker = None;
-                self.plan.clear();
                 self.clear_screen = true;
                 self.after_clear = transcript(&messages);
                 self.after_clear.push(Cell::Info(note));
@@ -531,7 +528,6 @@ impl App {
                     *slot = Some(output);
                 }
             }
-            AgentEvent::Plan { steps } => self.plan = steps,
             // Said rather than asked: this happens mid-turn, with nobody to
             // ask, so the person finds out by being told it happened.
             AgentEvent::Compacting { .. } => {}

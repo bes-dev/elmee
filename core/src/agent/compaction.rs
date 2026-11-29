@@ -7,7 +7,7 @@
 //! when it does not free enough is the older part of the conversation
 //! replaced by a summary — and then what a summary loses first is carried
 //! across by the harness rather than trusted to it: what the user asked, word
-//! for word, whatever a plugin knows must survive, and the plan.
+//! for word and whatever a plugin knows must survive.
 
 use super::{Agent, AgentEvent, Message};
 use crate::{
@@ -148,7 +148,7 @@ impl Agent {
                 ));
             }
         };
-        let summary = format!("{}{carried}{}", summary.trim_end(), crate::plan::carry(&self.plan));
+        let summary = format!("{}{carried}", summary.trim_end());
         self.session.compact(summary.clone(), tail)?;
         Ok(Some((kept, summary)))
     }

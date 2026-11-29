@@ -58,8 +58,7 @@ provider.complete(messages, visible tool schemas)
 
 The loop repairs interrupted transcript state before work begins: dangling tool
 calls receive an interrupted result. The system prompt is appended once. New
-user work resets only finish-gate escape state; an unfinished plan may continue
-across prompts.
+user work resets the finish-gate escape state.
 
 Making room in the context is provider-neutral and has two stages: old tool
 output is shown shortened without asking any model, and only if that is not

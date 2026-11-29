@@ -4,8 +4,7 @@
 //!
 //! This crate is deliberately only that. It holds the conversation (`session`),
 //! the turn loop (`agent`), and the loop's own semantics: what may run
-//! (`interaction`), what counts as proof (`evidence`), and what the agent is
-//! working through (`plan`). Everything
+//! (`interaction`) and what counts as proof (`evidence`). Everything
 //! the loop cannot do alone — talk to a model, touch a file, run a command,
 //! remember across sessions — arrives through the model [`provider::Provider`],
 //! installed [`plugin::Plugin`] capabilities, and [`interaction::Interactor`]. Implementations live
@@ -18,7 +17,6 @@ pub mod error;
 pub mod evidence;
 pub mod interaction;
 pub mod message;
-pub mod plan;
 pub mod plugin;
 pub mod provider;
 pub mod session;

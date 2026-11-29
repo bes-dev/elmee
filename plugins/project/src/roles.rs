@@ -52,7 +52,7 @@ fn roots(cwd: &Path) -> Vec<PathBuf> {
 fn built_in(name: &str) -> Option<&'static str> {
     match name {
         "research" => Some(
-            "---\ntools: read, exec, plan\n---\n\
+            "---\ntools: read, exec\n---\n\
              You are here to find out, not to change. Read, search with rg, run \
              what answers a question, and report; write nothing and install \
              nothing, because the agent that asked will act on what you found.\n",

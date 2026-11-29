@@ -23,7 +23,7 @@ fn kind(tool: &str, changes: &[Change]) -> &'static str {
         "apply_patch" if changes.iter().any(|change| change.move_to.is_some()) => "move",
         "apply_patch" => "edit",
         "exec" | "write_run" | "stop_run" => "execute",
-        "plan" | "goal_done" => "think",
+        "goal_done" => "think",
         _ => "other",
     }
 }
@@ -143,25 +143,6 @@ pub(crate) fn of(cwd: &Path, window: Option<usize>, event: &AgentEvent) -> Optio
         AgentEvent::Reasoning { text } => said("agent_thought_chunk", text),
         AgentEvent::ToolStart { id, name, arguments } => start(cwd, id, name, arguments),
         AgentEvent::ToolEnd { id, ok, output, .. } => end(id, *ok, output),
-        AgentEvent::Plan { steps } => json!({
-            "sessionUpdate": "plan",
-            "entries": steps
-                .iter()
-                .map(|step| json!({
-                    "content": step.step,
-                    "priority": "medium",
-                    "status": match step.status {
-                        elmee_core::plan::Status::Pending => "pending",
-                        elmee_core::plan::Status::Doing => "in_progress",
-                        elmee_core::plan::Status::Done => "completed",
-                    },
-                    // The protocol has no slot for a citation, and dropping it
-                    // would lose the one thing that makes "done" mean anything
-                    // here. `_meta` is where the spec puts what it does not model.
-                    "_meta": { "elmee": { "proof": step.proof, "proven": step.proven } },
-                }))
-                .collect::<Vec<_>>(),
-        }),
         // The prompt the model was just charged for is what is in its context.
         AgentEvent::ModelEnd { input_tokens, metrics, duration_ms, ok, .. } => json!({
             "sessionUpdate": "usage_update",

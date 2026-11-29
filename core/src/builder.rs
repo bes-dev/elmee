@@ -110,7 +110,7 @@ mod tests {
     fn tool_filters_validate_kernel_names_too() {
         let mut builder = AgentBuilder::new("system");
         builder.plugin(ModelPlugin).unwrap();
-        builder.allow_tools(&["plan".into()]).unwrap();
+        builder.allow_tools(&["ask_user".into()]).unwrap();
         assert!(builder.build().is_ok());
 
         let mut builder = AgentBuilder::new("system");
@@ -132,9 +132,5 @@ mod tests {
             let result = builder.build();
             assert_eq!(result.is_ok(), interactive);
         }
-        let mut builder = AgentBuilder::new("system").interactive(false);
-        builder.plugin(ModelPlugin).unwrap();
-        builder.allow_tools(&["plan".into()]).unwrap();
-        assert!(builder.build().is_ok(), "only interaction is disabled");
     }
 }

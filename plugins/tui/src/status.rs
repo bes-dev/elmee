@@ -14,8 +14,7 @@ use super::theme::t;
 
 /// Everything below the input box, in the order it is read.
 pub(super) fn footer(app: &App, width: usize) -> Vec<Line> {
-    let mut rows = plan_lines(app, width);
-    rows.extend(agent_lines(app, width));
+    let mut rows = agent_lines(app, width);
     rows.push(status_line(app, width));
     rows
 }
@@ -101,44 +100,6 @@ pub(super) fn status_line(app: &App, width: usize) -> Line {
         .map_or_else(|| fit(tails.last().expect("a non-empty fallback list"), width - fixed), Clone::clone);
     Line::from(vec![state, Span::styled(tail, Style::default().fg(t().muted))])
 }
-/// The steps the agent said it is working through.
-///
-/// Shown nearest the input because it answers the question a person actually
-/// has while waiting — not "is it busy", which the spinner already says, but
-/// "is it doing the thing I wanted".
-///
-/// A finished step stays, struck through: a list that deletes what it did
-/// loses the shape of the work, and the reader has to remember what the
-/// remaining steps are the remainder *of*. The footer still cannot grow
-/// without bound, so when a plan outgrows the budget the steps dropped are the
-/// earliest finished ones — the only ones whose disappearance costs nothing
-/// the count in the header does not already say.
-pub(super) fn plan_lines(app: &App, width: usize) -> Vec<Line> {
-    if app.plan.is_empty() {
-        return Vec::new();
-    }
-    use elmee_core::plan::Status;
-    const SHOWN: usize = 6;
-    let done = app.plan.iter().filter(|step| !step.open()).count();
-    let mut lines = vec![Line::from(Span::styled(
-        format!("  plan · {done}/{}", app.plan.len()),
-        Style::default().fg(t().muted),
-    ))];
-    let mut first = 0;
-    while app.plan.len() - first > SHOWN && !app.plan[first].open() {
-        first += 1;
-    }
-    lines.extend(app.plan[first..].iter().take(SHOWN).map(|step| {
-        let (mark, style) = match step.status {
-            Status::Done => ("✓", Style::default().fg(t().muted).add_modifier(Modifier::CROSSED_OUT)),
-            Status::Doing => ("▸", Style::default().fg(t().accent)),
-            Status::Pending => ("▫", Style::default().fg(t().muted)),
-        };
-        Line::from(Span::styled(fit(&format!(" {mark} {}", step.step), width), style))
-    }));
-    lines
-}
-
 /// Who is working in this project, mine and otherwise, in one list.
 ///
 /// Grouped by whether the work is still going rather than by where the name
