@@ -120,7 +120,15 @@ To show the elmee icon in the sidebar:
    }
    ```
 
-3. Restart Herdr Desktop to reload its program catalog.
+Herdr applies `programs.json` as soon as it is saved; no restart is needed.
+
+Herdr mods that show an agent's last message read it from the terminal screen.
+elmee marks the first line of each answer with `● ` at the very start of the
+line, and continuation lines are indented without a mark. A mod can take the
+last line matching `/^●[ \t]+(\S.*)$/u`. The match must stay anchored to the
+line start: the model list draws the same `●` after a space or `▸`. Reasoning
+(`✻`), your own prompts (`┃`) and tool calls use other marks, so no further
+filtering is needed.
 
 ## Embed it
 
