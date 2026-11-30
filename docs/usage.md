@@ -166,7 +166,9 @@ key or paste. Stopping a turn ends the command it was waiting on; only a
 command that had already outlived its wait carries on as a background run
 (`/runs`). Use `/rewind` to return to an earlier prompt. The pickers (`/model`,
 `/resume`, `/rewind`, `/tree`) narrow as you type.
-The window title says whether the agent is thinking, and a turn longer than
+The window title names the session by the first thing asked of it, behind a mark
+for whether the agent is thinking (`✻`) or ready (`●`); before the first prompt it
+reads `elmee — ready`. A turn longer than
 `ELMEE_TUI_NOTIFY_SECS` (15 by default, 0 for never) rings the bell and sends
 the terminal's notification when it ends; `ELMEE_TUI_TITLE=off` leaves the
 title alone. Colours are roles in `~/.elmee/theme.json` or the project's

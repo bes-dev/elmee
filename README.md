@@ -97,8 +97,9 @@ covers providers, `models.json` and local models.
 
 Run `elmee` without a prompt in a [Herdr Desktop](https://herdr.dev) terminal
 pane. The interactive TUI appears in Herdr's agent list and reports whether
-it is idle, working, or waiting for your input. No configuration is required
-for agent detection or status updates.
+it is idle, working, or waiting for your input. Once a session has been asked
+something, its terminal title is that first prompt, so Herdr lists the session
+by what it is about. No configuration is required for any of this.
 
 To show the elmee icon in the sidebar:
 

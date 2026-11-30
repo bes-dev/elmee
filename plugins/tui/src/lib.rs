@@ -100,7 +100,7 @@ pub async fn run(
     let statics = take_finalized(&mut app, true, terminal_size().0);
     let _ = area.frame(&mut out, &statics, &[Line::default()], (0, 0), terminal_size().0);
     let _ = area.finish(&mut out);
-    Attention::from_env().title(&mut out, "done");
+    Attention::from_env().title(&mut out, "done", None);
     result.map(|()| 0)
 }
 
@@ -212,7 +212,7 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
     let attention = Attention::from_env();
     let mut was_busy = false;
     let mut turn_started = Instant::now();
-    attention.title(&mut out, "ready");
+    attention.title(&mut out, "ready", subject(app).as_deref());
     // Coalesce redraws: bursts of stream deltas mark the UI dirty, and frames
     // go out at most once per interval instead of once per event batch.
     const FRAME_INTERVAL: Duration = Duration::from_millis(16);
@@ -279,9 +279,9 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
                     was_busy = app.busy;
                     if app.busy {
                         turn_started = Instant::now();
-                        attention.title(&mut out, "thinking…");
+                        attention.title(&mut out, THINKING, subject(app).as_deref());
                     } else {
-                        attention.title(&mut out, "ready");
+                        attention.title(&mut out, "ready", subject(app).as_deref());
                         attention.ring(&mut out, turn_started.elapsed());
                     }
                 }
@@ -309,6 +309,21 @@ async fn event_loop(area: &mut LiveArea, app: &mut App, mut worker: Handle) -> R
     Ok(())
 }
 
+const THINKING: &str = "thinking…";
+
+/// What the session is about: the first thing asked of it, on one line.
+fn subject(app: &App) -> Option<String> {
+    app.cells
+        .iter()
+        .find_map(|cell| match cell {
+            app::Cell::User(text) => {
+                Some(elmee_core::text::clip(text.replace(char::is_control, " ").trim(), 60))
+            }
+            _ => None,
+        })
+        .filter(|subject| !subject.is_empty())
+}
+
 /// What the terminal is told beyond the frame: its title, and a bell when a
 /// long turn ends, for the person who went to do something else meanwhile.
 /// Both are what a terminal does with them — a tab title, a dock bounce, a
@@ -333,9 +348,18 @@ impl Attention {
         }
     }
 
-    fn title(&self, out: &mut impl Write, state: &str) {
+    /// A session that has been asked something is named by it, as the session
+    /// picker names it, behind a mark for what the agent is doing: whatever
+    /// lists terminals by their titles (a tab bar, a multiplexer's sidebar)
+    /// tells two sessions apart by that and not by "elmee — ready" twice.
+    fn title(&self, out: &mut impl Write, state: &str, subject: Option<&str>) {
         if self.title {
-            let _ = write!(out, "\x1b]2;elmee — {state}\x07");
+            let _ = match subject {
+                Some(subject) => {
+                    write!(out, "\x1b]2;{} {subject}\x07", if state == THINKING { "✻" } else { "●" })
+                }
+                None => write!(out, "\x1b]2;elmee — {state}\x07"),
+            };
         }
     }
 
@@ -516,6 +540,32 @@ fn files_outcome(listing: std::io::Result<std::process::Output>) -> Out {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn title(state: &str, subject: Option<&str>) -> String {
+        let mut out = Vec::new();
+        Attention { title: true, ring_after: None }.title(&mut out, state, subject);
+        String::from_utf8(out).unwrap()
+    }
+
+    #[test]
+    fn a_session_with_a_subject_is_titled_by_it_behind_a_mark_for_its_state() {
+        assert_eq!(title("ready", Some("fix the tokenizer")), "\x1b]2;● fix the tokenizer\x07");
+        assert_eq!(title(THINKING, Some("fix the tokenizer")), "\x1b]2;✻ fix the tokenizer\x07");
+    }
+
+    #[test]
+    fn a_session_nobody_has_asked_anything_is_titled_by_its_state() {
+        assert_eq!(title("ready", None), "\x1b]2;elmee — ready\x07");
+    }
+
+    #[test]
+    fn the_subject_is_the_first_prompt_on_one_line() {
+        let mut app = App::new("m".into(), "s".into(), Vec::new(), std::path::PathBuf::from("."), false);
+        assert_eq!(subject(&app), None);
+        app.cells.push(app::Cell::User("fix the\ntokenizer".into()));
+        app.cells.push(app::Cell::User("and the parser".into()));
+        assert_eq!(subject(&app).as_deref(), Some("fix the tokenizer"));
+    }
 
     #[test]
     fn paste_goes_to_the_focused_field_and_cancels_confirmation() {
