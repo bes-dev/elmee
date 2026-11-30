@@ -114,13 +114,15 @@ To show the elmee icon in the sidebar:
        "elmee": {
          "name": "elmee",
          "icon": "icons/elmee.svg",
-         "tint": false
+         "tint": false,
+         "run": ["elmee"]
        }
      }
    }
    ```
 
-Herdr applies `programs.json` as soon as it is saved; no restart is needed.
+`run` puts elmee in Herdr's new-tab menu next to the other agents. Herdr applies
+`programs.json` as soon as it is saved; no restart is needed.
 
 Herdr mods that show an agent's last message read it from the terminal screen.
 elmee marks the first line of each answer with `● ` at the very start of the
