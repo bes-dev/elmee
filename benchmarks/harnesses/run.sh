@@ -9,4 +9,5 @@ case "$1" in
             -c model_provider=stub -c "model_providers.stub={name=\"stub\",base_url=\"$URL/v1\",wire_api=\"responses\"}" -m bench "$2" ;;
   claude) CLAUDE_CONFIG_DIR=$B/homes/claude ANTHROPIC_BASE_URL=$URL ANTHROPIC_API_KEY=sk-bench \
             CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 exec claude -p --dangerously-skip-permissions --model bench "$2" ;;
+  opencode) HOME=$B/homes/opencode OPENCODE_DISABLE_MODELS_FETCH=1 exec "$B/npm/node_modules/.bin/opencode" run -m stub/bench "$2" ;;
 esac

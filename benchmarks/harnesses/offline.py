@@ -10,9 +10,10 @@ import json, os, random, re, statistics, subprocess, sys, tempfile, time
 
 B = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(B, "log.jsonl")
-HARNESSES = ["elmee", "pi", "codex", "claude"]
+HARNESSES = ["elmee", "pi", "opencode", "codex", "claude"]
 VERSION = {"elmee": ["elmee", "--version"], "pi": ["pi", "--version"],
-           "codex": ["codex", "--version"], "claude": ["claude", "--version"]}
+           "codex": ["codex", "--version"], "claude": ["claude", "--version"],
+           "opencode": [os.path.join(B, "npm/node_modules/.bin/opencode"), "--version"]}
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 15
 
 def timed(argv, cwd, env=None):
@@ -31,11 +32,12 @@ def turn(harness, prompt):
     open(LOG, "w").close()
     run = timed([os.path.join(B, "run.sh"), harness, prompt], work)
     requests = [json.loads(line) for line in open(LOG)]
-    run["requests"] = len(requests)
+    turn_requests = [r for r in requests if r["n_tools"]]   # OpenCode also asks for a session title, without tools
+    run["requests"] = len(turn_requests)
     if requests:
         run["first_request"] = requests[0]["t"] - run["start"]
         run["after_last"] = run["start"] + run["wall"] - requests[-1]["t"]
-        run["bytes"] = requests[0]["bytes"]
+        run["bytes"] = turn_requests[0]["bytes"]
         run["last_bytes"] = requests[-1]["bytes"]
     produced = os.path.join(work, "bench-out.txt")
     run["lines"] = len(open(produced).read().splitlines()) if os.path.exists(produced) else 0

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The harnesses as long-lived servers, against the instant model.
 
-elmee speaks ACP itself; Codex and Claude Code through their ACP
-adapters; pi through its own RPC mode. Measured per harness, in one
+elmee and OpenCode speak ACP themselves; Codex and Claude Code through
+their ACP adapters; pi through its own RPC mode. Measured per harness, in one
 process: time until it can take a prompt, the first turn, warm turns,
 a second session, an eight-tool-call turn, and the memory it holds idle.
 """
@@ -18,6 +18,7 @@ AGENTS = {
     "claude": ([NPM + "/claude-agent-acp"], {"CLAUDE_CONFIG_DIR": B + "/homes/claude", "ANTHROPIC_BASE_URL": "http://127.0.0.1:18801",
                                           "ANTHROPIC_API_KEY": "sk-bench", "ANTHROPIC_MODEL": "bench",
                                           "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}),
+    "opencode": ([NPM + "/opencode", "acp"], {"HOME": B + "/homes/opencode", "OPENCODE_DISABLE_MODELS_FETCH": "1"}),
 }
 
 def tree_rss(pid):
@@ -132,7 +133,7 @@ def bench_pi():
             "steps_ok": lines == 40, "second_new_ms": None, "idle_rss_mb": rss, "processes": processes, "protocol": "pi-rpc"}
 
 out = {}
-for name in ["elmee", "codex", "claude"]:
+for name in AGENTS:
     try: out[name] = bench_acp(name)
     except Exception as error: out[name] = {"error": repr(error)}
     print(name, json.dumps({k: (round(v, 1) if isinstance(v, float) else v) for k, v in out[name].items() if k != "capabilities"}), flush=True)

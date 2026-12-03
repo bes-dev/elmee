@@ -26,19 +26,19 @@ elmee --acp                                       # an engine for your applicati
 
 Because the others are applications, and this one is a part.
 
-| Measured on one machine, 2026-11-28 | elmee | pi | Codex | Claude Code |
-| --- | ---: | ---: | ---: | ---: |
-| On disk | 4.8 MB | 149 MB + Node | 291 MB | 366 MB |
-| Ready to take a prompt, as a server | 5 ms | ≈150 ms | 133 ms | 314 ms |
-| A second session in the same process | 0.9 ms | — | 6.7 ms | 119 ms |
-| Memory while idle, as a server | 7 MB | 156 MB | 231 MB | 686 MB |
-| Overhead of one text turn | 10 ms | 155 ms | 153 ms | 162 ms |
-| A warm turn, as a server | 0.7 ms | 1.5 ms | 14.6 ms | 10.1 ms |
-| Overhead of one tool call | 2.3 ms | 4.8 ms | 9.5 ms | 87 ms |
+| Measured on one machine, 2026-12-03 | elmee | pi | OpenCode | Codex | Claude Code |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| On disk | 4.7 MB | 149 MB + Node | 174 MB | 291 MB | 386 MB |
+| Ready to take a prompt, as a server | 6 ms | ≈155 ms | 501 ms | 140 ms | 333 ms |
+| A second session in the same process | 0.8 ms | — | 1.2 ms | 5.2 ms | 121 ms |
+| Memory while idle, as a server | 8 MB | 172 MB | 744 MB | 244 MB | 711 MB |
+| Overhead of one text turn | 11 ms | 157 ms | 650 ms | 159 ms | 166 ms |
+| A warm turn, as a server | 0.8 ms | 1.4 ms | 11.9 ms | 14.4 ms | 10.5 ms |
+| Overhead of one tool call | 2.2 ms | 4.3 ms | 15.9 ms | 9.4 ms | 94 ms |
 
 The scripts, the method and the raw results are in
-[`benchmarks/harnesses`](benchmarks/harnesses) (Codex 0.172, Claude Code
-2.1.332, pi 1.4.0; Apple M4 Max).
+[`benchmarks/harnesses`](benchmarks/harnesses) (pi 1.4.0, OpenCode 1.19.6,
+Codex 0.172, Claude Code 2.1.335; Apple M4 Max).
 
 Three things follow from being small and being a part:
 

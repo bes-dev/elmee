@@ -1,174 +1,1047 @@
-{
- "elmee": {
-  "init_ms": 3.2877500052563846,
-  "new_ms": 1.2861249851994216,
-  "ready_ms": 4.573874990455806,
-  "first_turn_ms": 1.1271670227870345,
-  "warm_first_chunk_ms": 0.7188750023487955,
-  "warm_turn_ms": 0.7457704923581332,
-  "warm_p90_ms": 0.8532499778084457,
-  "steps8_ms": 0.7207920425571501,
-  "steps_ok": false,
-  "second_new_ms": 0.8669159724377096,
-  "idle_rss_mb": 6.671875,
-  "processes": 1,
-  "protocol": 1,
-  "capabilities": {
-   "auth": {
-    "logout": {},
-    "status": {}
-   },
-   "loadSession": true,
-   "mcpCapabilities": {
-    "acp": true,
-    "http": true,
-    "sse": false
-   },
-   "promptCapabilities": {
-    "audio": false,
-    "embeddedContext": true,
-    "image": true
-   },
-   "sessionCapabilities": {
-    "additionalDirectories": {},
-    "close": {},
-    "delete": {},
-    "fork": {},
-    "list": {},
-    "resume": {},
-    "status": {},
-    "subagents": {},
-    "systemPrompt": {
-     "mode": {
-      "override": {}
-     }
+[
+ {
+  "elmee": {
+   "init_ms": 4.481625001062639,
+   "new_ms": 1.9059580081375316,
+   "ready_ms": 6.387583009200171,
+   "first_turn_ms": 1.8629169935593382,
+   "warm_first_chunk_ms": 0.7975834960234351,
+   "warm_turn_ms": 0.8305004957946949,
+   "warm_p90_ms": 1.023541990434751,
+   "steps8_ms": 24.021834004088305,
+   "steps_ok": true,
+   "second_new_ms": 0.8224999910453334,
+   "idle_rss_mb": 7.671875,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
     },
-    "title": {}
-   }
-  },
-  "auth": [
-   "codex"
-  ]
- },
- "codex": {
-  "init_ms": 117.35941702499986,
-  "new_ms": 15.514457947574556,
-  "ready_ms": 132.8738749725744,
-  "first_turn_ms": 22.63770904392004,
-  "warm_first_chunk_ms": 2.161499985959381,
-  "warm_turn_ms": 14.614229527069256,
-  "warm_p90_ms": 15.347166976425797,
-  "steps8_ms": 14.710707997437567,
-  "steps_ok": false,
-  "second_new_ms": 6.654208991676569,
-  "idle_rss_mb": 230.640625,
-  "processes": 2,
-  "protocol": 1,
-  "capabilities": {
-   "auth": {
-    "logout": {},
-    "status": {}
-   },
-   "providers": {},
-   "loadSession": true,
-   "promptCapabilities": {
-    "embeddedContext": true,
-    "image": true
-   },
-   "sessionCapabilities": {
-    "resume": {},
-    "list": {},
-    "close": {},
-    "delete": {},
-    "fork": {},
-    "options": {},
-    "title": {},
-    "additionalDirectories": {},
-    "systemPrompt": {}
-   },
-   "mcpCapabilities": {
-    "acp": true,
-    "http": true,
-    "sse": false
-   },
-   "_meta": {
-    "authStatus": {}
-   }
-  },
-  "auth": [
-   "api-key",
-   "chat-gpt"
-  ]
- },
- "claude": {
-  "init_ms": 180.1319170044735,
-  "new_ms": 133.34533298620954,
-  "ready_ms": 313.47724999068305,
-  "first_turn_ms": 48.47108304966241,
-  "warm_first_chunk_ms": 8.755520510021597,
-  "warm_turn_ms": 10.09985400014557,
-  "warm_p90_ms": 12.441208004020154,
-  "steps8_ms": 10.363042005337775,
-  "steps_ok": false,
-  "second_new_ms": 119.10841596545652,
-  "idle_rss_mb": 686.359375,
-  "processes": 3,
-  "protocol": 1,
-  "capabilities": {
-   "_meta": {
-    "claudeCode": {
-     "promptQueueing": true
+    "loadSession": true,
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
     },
-    "authStatus": {}
-   },
-   "promptCapabilities": {
-    "image": true,
-    "embeddedContext": true
-   },
-   "mcpCapabilities": {
-    "http": true,
-    "sse": true,
-    "acp": true
-   },
-   "auth": {
-    "logout": {},
-    "status": {}
-   },
-   "providers": {},
-   "loadSession": true,
-   "sessionCapabilities": {
-    "additionalDirectories": {},
-    "close": {},
-    "delete": {},
-    "fork": {},
-    "list": {},
-    "options": {},
-    "resume": {},
-    "status": {},
-    "systemPrompt": {
-     "mode": {
-      "override": {}
-     }
+    "promptCapabilities": {
+     "audio": false,
+     "embeddedContext": true,
+     "image": true
     },
-    "title": {}
-   }
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "resume": {},
+     "status": {},
+     "subagents": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": [
+    "codex"
+   ]
   },
-  "auth": []
+  "codex": {
+   "init_ms": 119.99466699489858,
+   "new_ms": 16.1745830118889,
+   "ready_ms": 136.16925000678748,
+   "first_turn_ms": 22.695833002217114,
+   "warm_first_chunk_ms": 2.1058540005469695,
+   "warm_turn_ms": 14.183624996803701,
+   "warm_p90_ms": 15.249459000187926,
+   "steps8_ms": 272.8145410073921,
+   "steps_ok": true,
+   "second_new_ms": 5.122500006109476,
+   "idle_rss_mb": 243.6875,
+   "processes": 2,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "resume": {},
+     "list": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "options": {},
+     "title": {},
+     "additionalDirectories": {},
+     "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "_meta": {
+     "authStatus": {}
+    }
+   },
+   "auth": [
+    "api-key",
+    "chat-gpt"
+   ]
+  },
+  "claude": {
+   "init_ms": 193.8908340089256,
+   "new_ms": 137.42916598857846,
+   "ready_ms": 331.31999999750406,
+   "first_turn_ms": 49.24754200328607,
+   "warm_first_chunk_ms": 8.629812495200895,
+   "warm_turn_ms": 10.419646008813288,
+   "warm_p90_ms": 11.045082996133715,
+   "steps8_ms": 226.41858299903106,
+   "steps_ok": true,
+   "second_new_ms": 115.91454199515283,
+   "idle_rss_mb": 702.65625,
+   "processes": 3,
+   "protocol": 1,
+   "capabilities": {
+    "_meta": {
+     "claudeCode": {
+      "promptQueueing": true
+     },
+     "authStatus": {}
+    },
+    "promptCapabilities": {
+     "image": true,
+     "embeddedContext": true
+    },
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true,
+     "acp": true
+    },
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "options": {},
+     "resume": {},
+     "status": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": []
+  },
+  "opencode": {
+   "init_ms": 348.37800000968855,
+   "new_ms": 161.96512499300297,
+   "ready_ms": 510.3431250026915,
+   "first_turn_ms": 166.13370800041594,
+   "warm_first_chunk_ms": 10.085979498398956,
+   "warm_turn_ms": 11.7924580044928,
+   "warm_p90_ms": 15.630041001713835,
+   "steps8_ms": 115.30554199998733,
+   "steps_ok": true,
+   "second_new_ms": 1.2340829998720437,
+   "idle_rss_mb": 776.84375,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true
+    },
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "close": {},
+     "fork": {},
+     "list": {},
+     "resume": {}
+    }
+   },
+   "auth": [
+    "opencode-login"
+   ]
+  },
+  "pi": {
+   "init_ms": null,
+   "new_ms": null,
+   "ready_ms": null,
+   "first_turn_ms": 159.29766700719483,
+   "cold_to_first_answer_ms": 161.921999999322,
+   "warm_first_chunk_ms": 1.4025625059730373,
+   "warm_turn_ms": 1.4472914990619756,
+   "warm_p90_ms": 2.0242919999873266,
+   "steps8_ms": 27.304957999149337,
+   "steps_ok": true,
+   "second_new_ms": null,
+   "idle_rss_mb": 172.640625,
+   "processes": 1,
+   "protocol": "pi-rpc"
+  }
  },
- "pi": {
-  "init_ms": null,
-  "new_ms": null,
-  "ready_ms": null,
-  "first_turn_ms": 151.90474997507408,
-  "cold_to_first_answer_ms": 153.81945902481675,
-  "warm_first_chunk_ms": 1.4118340041022748,
-  "warm_turn_ms": 1.4605005271732807,
-  "warm_p90_ms": 1.9915830343961716,
-  "steps8_ms": 1.6256250091828406,
-  "steps_ok": false,
-  "second_new_ms": null,
-  "idle_rss_mb": 156.359375,
-  "processes": 1,
-  "protocol": "pi-rpc"
+ {
+  "elmee": {
+   "init_ms": 4.088667003088631,
+   "new_ms": 1.8793330091284588,
+   "ready_ms": 5.9680000122170895,
+   "first_turn_ms": 1.6865000070538372,
+   "warm_first_chunk_ms": 0.7537289930041879,
+   "warm_turn_ms": 0.7815204953658395,
+   "warm_p90_ms": 0.9919580043060705,
+   "steps8_ms": 23.140958001022227,
+   "steps_ok": true,
+   "second_new_ms": 0.7959999929880723,
+   "idle_rss_mb": 7.6875,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "loadSession": true,
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "promptCapabilities": {
+     "audio": false,
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "resume": {},
+     "status": {},
+     "subagents": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": [
+    "codex"
+   ]
+  },
+  "codex": {
+   "init_ms": 124.25054199411534,
+   "new_ms": 16.04316700831987,
+   "ready_ms": 140.2937090024352,
+   "first_turn_ms": 22.137332998681813,
+   "warm_first_chunk_ms": 2.153458488464821,
+   "warm_turn_ms": 14.405728994461242,
+   "warm_p90_ms": 15.118707990041003,
+   "steps8_ms": 263.1669999973383,
+   "steps_ok": true,
+   "second_new_ms": 5.169709009351209,
+   "idle_rss_mb": 241.96875,
+   "processes": 2,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "resume": {},
+     "list": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "options": {},
+     "title": {},
+     "additionalDirectories": {},
+     "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "_meta": {
+     "authStatus": {}
+    }
+   },
+   "auth": [
+    "api-key",
+    "chat-gpt"
+   ]
+  },
+  "claude": {
+   "init_ms": 193.51137499324977,
+   "new_ms": 136.9459590059705,
+   "ready_ms": 330.4573339992203,
+   "first_turn_ms": 48.92570800438989,
+   "warm_first_chunk_ms": 9.0459785060375,
+   "warm_turn_ms": 10.497624498384539,
+   "warm_p90_ms": 11.338875003275461,
+   "steps8_ms": 243.68012500053737,
+   "steps_ok": true,
+   "second_new_ms": 130.36408300104085,
+   "idle_rss_mb": 723.328125,
+   "processes": 3,
+   "protocol": 1,
+   "capabilities": {
+    "_meta": {
+     "claudeCode": {
+      "promptQueueing": true
+     },
+     "authStatus": {}
+    },
+    "promptCapabilities": {
+     "image": true,
+     "embeddedContext": true
+    },
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true,
+     "acp": true
+    },
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "options": {},
+     "resume": {},
+     "status": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": []
+  },
+  "opencode": {
+   "init_ms": 336.1778340040473,
+   "new_ms": 164.66966600273736,
+   "ready_ms": 500.8475000067847,
+   "first_turn_ms": 160.74929099704605,
+   "warm_first_chunk_ms": 10.377124999649823,
+   "warm_turn_ms": 12.068875003024004,
+   "warm_p90_ms": 15.316082994104363,
+   "steps8_ms": 112.35708300955594,
+   "steps_ok": true,
+   "second_new_ms": 0.9840830025495961,
+   "idle_rss_mb": 743.46875,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true
+    },
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "close": {},
+     "fork": {},
+     "list": {},
+     "resume": {}
+    }
+   },
+   "auth": [
+    "opencode-login"
+   ]
+  },
+  "pi": {
+   "init_ms": null,
+   "new_ms": null,
+   "ready_ms": null,
+   "first_turn_ms": 154.59150000242516,
+   "cold_to_first_answer_ms": 157.1048750047339,
+   "warm_first_chunk_ms": 1.3181459944462404,
+   "warm_turn_ms": 1.3870835027773865,
+   "warm_p90_ms": 1.879083996755071,
+   "steps8_ms": 27.542874988284893,
+   "steps_ok": true,
+   "second_new_ms": null,
+   "idle_rss_mb": 171.96875,
+   "processes": 1,
+   "protocol": "pi-rpc"
+  }
+ },
+ {
+  "elmee": {
+   "init_ms": 4.134542003157549,
+   "new_ms": 1.7888330039568245,
+   "ready_ms": 5.923375007114373,
+   "first_turn_ms": 1.7418749921489507,
+   "warm_first_chunk_ms": 0.7411244951072149,
+   "warm_turn_ms": 0.786207994678989,
+   "warm_p90_ms": 0.9482500026933849,
+   "steps8_ms": 22.886709004524164,
+   "steps_ok": true,
+   "second_new_ms": 0.7787089998601004,
+   "idle_rss_mb": 7.78125,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "loadSession": true,
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "promptCapabilities": {
+     "audio": false,
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "resume": {},
+     "status": {},
+     "subagents": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": [
+    "codex"
+   ]
+  },
+  "codex": {
+   "init_ms": 120.30824999965262,
+   "new_ms": 15.782333997776732,
+   "ready_ms": 136.09058399742935,
+   "first_turn_ms": 22.65804099442903,
+   "warm_first_chunk_ms": 2.0982920032110997,
+   "warm_turn_ms": 14.752666997082997,
+   "warm_p90_ms": 15.67362500645686,
+   "steps8_ms": 269.1641670098761,
+   "steps_ok": true,
+   "second_new_ms": 5.205416993703693,
+   "idle_rss_mb": 243.5,
+   "processes": 2,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "resume": {},
+     "list": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "options": {},
+     "title": {},
+     "additionalDirectories": {},
+     "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "_meta": {
+     "authStatus": {}
+    }
+   },
+   "auth": [
+    "api-key",
+    "chat-gpt"
+   ]
+  },
+  "claude": {
+   "init_ms": 197.05179199809209,
+   "new_ms": 138.97787500172853,
+   "ready_ms": 336.0296669998206,
+   "first_turn_ms": 49.894124997081235,
+   "warm_first_chunk_ms": 9.224062006978784,
+   "warm_turn_ms": 10.556604494922794,
+   "warm_p90_ms": 11.245917004998773,
+   "steps8_ms": 221.1610410013236,
+   "steps_ok": true,
+   "second_new_ms": 120.67262500931975,
+   "idle_rss_mb": 726.15625,
+   "processes": 3,
+   "protocol": 1,
+   "capabilities": {
+    "_meta": {
+     "claudeCode": {
+      "promptQueueing": true
+     },
+     "authStatus": {}
+    },
+    "promptCapabilities": {
+     "image": true,
+     "embeddedContext": true
+    },
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true,
+     "acp": true
+    },
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "options": {},
+     "resume": {},
+     "status": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": []
+  },
+  "opencode": {
+   "init_ms": 332.8297090047272,
+   "new_ms": 160.95066600246355,
+   "ready_ms": 493.78037500719074,
+   "first_turn_ms": 161.52249999868218,
+   "warm_first_chunk_ms": 10.322353991796263,
+   "warm_turn_ms": 12.23420849419199,
+   "warm_p90_ms": 15.591957999276929,
+   "steps8_ms": 112.97833299613558,
+   "steps_ok": true,
+   "second_new_ms": 1.8405000009806827,
+   "idle_rss_mb": 742.484375,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true
+    },
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "close": {},
+     "fork": {},
+     "list": {},
+     "resume": {}
+    }
+   },
+   "auth": [
+    "opencode-login"
+   ]
+  },
+  "pi": {
+   "init_ms": null,
+   "new_ms": null,
+   "ready_ms": null,
+   "first_turn_ms": 150.4710419976618,
+   "cold_to_first_answer_ms": 152.41045800212305,
+   "warm_first_chunk_ms": 1.4219579970813356,
+   "warm_turn_ms": 1.474103999498766,
+   "warm_p90_ms": 2.0158749975962564,
+   "steps8_ms": 28.14733301056549,
+   "steps_ok": true,
+   "second_new_ms": null,
+   "idle_rss_mb": 171.78125,
+   "processes": 1,
+   "protocol": "pi-rpc"
+  }
+ },
+ {
+  "elmee": {
+   "init_ms": 4.3100410111946985,
+   "new_ms": 1.9237499946029857,
+   "ready_ms": 6.233791005797684,
+   "first_turn_ms": 1.7859579966170713,
+   "warm_first_chunk_ms": 0.7797914950060658,
+   "warm_turn_ms": 0.8092704956652597,
+   "warm_p90_ms": 1.0095839970745146,
+   "steps8_ms": 23.612082994077355,
+   "steps_ok": true,
+   "second_new_ms": 0.807542004622519,
+   "idle_rss_mb": 7.65625,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "loadSession": true,
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "promptCapabilities": {
+     "audio": false,
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "resume": {},
+     "status": {},
+     "subagents": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": [
+    "codex"
+   ]
+  },
+  "codex": {
+   "init_ms": 125.16487500397488,
+   "new_ms": 16.434791003121063,
+   "ready_ms": 141.59966600709595,
+   "first_turn_ms": 23.819833993911743,
+   "warm_first_chunk_ms": 2.0926880024489947,
+   "warm_turn_ms": 14.528728999721352,
+   "warm_p90_ms": 15.090125001734123,
+   "steps8_ms": 264.5059999922523,
+   "steps_ok": true,
+   "second_new_ms": 5.19954199262429,
+   "idle_rss_mb": 243.796875,
+   "processes": 2,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "resume": {},
+     "list": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "options": {},
+     "title": {},
+     "additionalDirectories": {},
+     "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "_meta": {
+     "authStatus": {}
+    }
+   },
+   "auth": [
+    "api-key",
+    "chat-gpt"
+   ]
+  },
+  "claude": {
+   "init_ms": 193.7649580067955,
+   "new_ms": 139.35716699052136,
+   "ready_ms": 333.12212499731686,
+   "first_turn_ms": 47.68499999772757,
+   "warm_first_chunk_ms": 8.635812504508067,
+   "warm_turn_ms": 10.191416498855688,
+   "warm_p90_ms": 11.109709012089297,
+   "steps8_ms": 221.225458997651,
+   "steps_ok": true,
+   "second_new_ms": 120.53837499115616,
+   "idle_rss_mb": 710.703125,
+   "processes": 3,
+   "protocol": 1,
+   "capabilities": {
+    "_meta": {
+     "claudeCode": {
+      "promptQueueing": true
+     },
+     "authStatus": {}
+    },
+    "promptCapabilities": {
+     "image": true,
+     "embeddedContext": true
+    },
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true,
+     "acp": true
+    },
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "options": {},
+     "resume": {},
+     "status": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": []
+  },
+  "opencode": {
+   "init_ms": 329.407249999349,
+   "new_ms": 272.17575001122896,
+   "ready_ms": 601.583000010578,
+   "first_turn_ms": 263.86741700116545,
+   "warm_first_chunk_ms": 10.061979504826013,
+   "warm_turn_ms": 11.66895849746652,
+   "warm_p90_ms": 17.30237501033116,
+   "steps8_ms": 127.10870799492113,
+   "steps_ok": true,
+   "second_new_ms": 1.565540995215997,
+   "idle_rss_mb": 1052.484375,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true
+    },
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "close": {},
+     "fork": {},
+     "list": {},
+     "resume": {}
+    }
+   },
+   "auth": [
+    "opencode-login"
+   ]
+  },
+  "pi": {
+   "init_ms": null,
+   "new_ms": null,
+   "ready_ms": null,
+   "first_turn_ms": 142.65799999702722,
+   "cold_to_first_answer_ms": 144.16695899853949,
+   "warm_first_chunk_ms": 1.2961874963366427,
+   "warm_turn_ms": 1.337958499789238,
+   "warm_p90_ms": 1.926041004480794,
+   "steps8_ms": 29.01558300072793,
+   "steps_ok": true,
+   "second_new_ms": null,
+   "idle_rss_mb": 173.09375,
+   "processes": 1,
+   "protocol": "pi-rpc"
+  }
+ },
+ {
+  "elmee": {
+   "init_ms": 3.9778339996701106,
+   "new_ms": 1.678124986938201,
+   "ready_ms": 5.6559589866083115,
+   "first_turn_ms": 1.8304999975953251,
+   "warm_first_chunk_ms": 0.773062500229571,
+   "warm_turn_ms": 0.8022294932743534,
+   "warm_p90_ms": 0.9844169981079176,
+   "steps8_ms": 23.402209000778385,
+   "steps_ok": true,
+   "second_new_ms": 0.813459002529271,
+   "idle_rss_mb": 7.625,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "loadSession": true,
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "promptCapabilities": {
+     "audio": false,
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "resume": {},
+     "status": {},
+     "subagents": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": [
+    "codex"
+   ]
+  },
+  "codex": {
+   "init_ms": 124.98554099875037,
+   "new_ms": 15.457458997843787,
+   "ready_ms": 140.44299999659415,
+   "first_turn_ms": 22.4398749996908,
+   "warm_first_chunk_ms": 2.0779794940608554,
+   "warm_turn_ms": 14.445645494561177,
+   "warm_p90_ms": 15.01020899740979,
+   "steps8_ms": 264.39908299653325,
+   "steps_ok": true,
+   "second_new_ms": 5.128499993588775,
+   "idle_rss_mb": 242.984375,
+   "processes": 2,
+   "protocol": 1,
+   "capabilities": {
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "resume": {},
+     "list": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "options": {},
+     "title": {},
+     "additionalDirectories": {},
+     "systemPrompt": {}
+    },
+    "mcpCapabilities": {
+     "acp": true,
+     "http": true,
+     "sse": false
+    },
+    "_meta": {
+     "authStatus": {}
+    }
+   },
+   "auth": [
+    "api-key",
+    "chat-gpt"
+   ]
+  },
+  "claude": {
+   "init_ms": 205.73074999265373,
+   "new_ms": 144.30520799942315,
+   "ready_ms": 350.0359579920769,
+   "first_turn_ms": 52.240959004848264,
+   "warm_first_chunk_ms": 9.386333505972289,
+   "warm_turn_ms": 11.156749998917803,
+   "warm_p90_ms": 11.715125001501292,
+   "steps8_ms": 228.39874999772292,
+   "steps_ok": true,
+   "second_new_ms": 116.80262499430683,
+   "idle_rss_mb": 708.03125,
+   "processes": 3,
+   "protocol": 1,
+   "capabilities": {
+    "_meta": {
+     "claudeCode": {
+      "promptQueueing": true
+     },
+     "authStatus": {}
+    },
+    "promptCapabilities": {
+     "image": true,
+     "embeddedContext": true
+    },
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true,
+     "acp": true
+    },
+    "auth": {
+     "logout": {},
+     "status": {}
+    },
+    "providers": {},
+    "loadSession": true,
+    "sessionCapabilities": {
+     "additionalDirectories": {},
+     "close": {},
+     "delete": {},
+     "fork": {},
+     "list": {},
+     "options": {},
+     "resume": {},
+     "status": {},
+     "systemPrompt": {
+      "mode": {
+       "override": {}
+      }
+     },
+     "title": {}
+    }
+   },
+   "auth": []
+  },
+  "opencode": {
+   "init_ms": 337.2313339932589,
+   "new_ms": 164.00179101037793,
+   "ready_ms": 501.2331250036368,
+   "first_turn_ms": 160.5017499969108,
+   "warm_first_chunk_ms": 10.172499503823929,
+   "warm_turn_ms": 11.934416506846901,
+   "warm_p90_ms": 14.556583992089145,
+   "steps8_ms": 113.07679099263623,
+   "steps_ok": true,
+   "second_new_ms": 1.0938750056084245,
+   "idle_rss_mb": 738.75,
+   "processes": 1,
+   "protocol": 1,
+   "capabilities": {
+    "loadSession": true,
+    "mcpCapabilities": {
+     "http": true,
+     "sse": true
+    },
+    "promptCapabilities": {
+     "embeddedContext": true,
+     "image": true
+    },
+    "sessionCapabilities": {
+     "close": {},
+     "fork": {},
+     "list": {},
+     "resume": {}
+    }
+   },
+   "auth": [
+    "opencode-login"
+   ]
+  },
+  "pi": {
+   "init_ms": null,
+   "new_ms": null,
+   "ready_ms": null,
+   "first_turn_ms": 152.55070899729617,
+   "cold_to_first_answer_ms": 154.8424159991555,
+   "warm_first_chunk_ms": 1.3153335021343082,
+   "warm_turn_ms": 1.3740005015279166,
+   "warm_p90_ms": 1.8423750007059425,
+   "steps8_ms": 27.794417008408345,
+   "steps_ok": true,
+   "second_new_ms": null,
+   "idle_rss_mb": 171.421875,
+   "processes": 1,
+   "protocol": "pi-rpc"
+  }
  }
-}
+]
