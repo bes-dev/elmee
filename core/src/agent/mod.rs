@@ -420,6 +420,7 @@ impl Agent {
         // executing anything so host/internal effects retain call order.
         let batchable = calls.len() > 1
             && calls.iter().all(|call| !self.answers(call) && !interactor.handles_host_tool(call));
+        let last = calls.len().saturating_sub(1);
         let mut refusals = Vec::new();
         let mut pictures = Vec::new();
         if batchable {
@@ -525,6 +526,9 @@ impl Agent {
                         outcome.ok = false;
                     }
                 }
+            }
+            if index == last {
+                outcome.output.push_str(&self.meter());
             }
             on_event(AgentEvent::ToolEnd {
                 id: call.id.clone(),

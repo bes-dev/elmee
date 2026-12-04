@@ -81,8 +81,13 @@ Tool calls follow a deliberate authority order:
 5. frontend-owned host tools, or handler execution
 6. optional tool-requested model completion without tool schemas
 7. AfterTool middleware
-8. session append
+8. on the step's last result, a line saying how full the context is
+9. session append
 ```
+
+The model decides what to read and what to leave out; the line in step 8 is
+what lets it decide knowing the room. It rides a result rather than a message
+of its own, so old ones are shortened with old output instead of piling up.
 
 Loop-owned tools run first because they manipulate private loop state. Host
 tools are capabilities of the active frontend — for example waiting for a child

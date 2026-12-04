@@ -123,7 +123,7 @@ impl Message {
         message
     }
     /// A user-role turn the loop itself authored — a finish-gate complaint or
-    /// a continuation prompt. The non-User origin keeps it out of `/rewind`
+    /// a compaction notice. The non-User origin keeps it out of `/rewind`
     /// candidates and stops the compactor treating it as the user's words.
     pub fn kernel(content: impl Into<String>) -> Self {
         let mut message = Self::text(Role::User, content);

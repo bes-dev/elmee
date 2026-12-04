@@ -263,6 +263,33 @@ async fn executes_tool_calls_until_final_answer() {
     fs::remove_dir_all(cwd).unwrap();
 }
 
+/// The model is told how full its context is after every step, on the step's
+/// last result only: one line, so a batch does not pay for it twice.
+#[tokio::test]
+async fn every_step_ends_by_saying_how_full_the_context_is() {
+    let cwd = scratch("meter");
+    let write =
+        |id: &str, path: &str| ToolCall::new(id, "write", format!(r#"{{"path":"{path}","content":"x"}}"#));
+    let mut agent = agent(
+        [calling(vec![write("1", "a.txt"), write("2", "b.txt")]), AssistantTurn::text("done")],
+        Session::memory(),
+        &cwd,
+    );
+    agent.compact_chars = 40_000;
+    agent.run("write both".into(), &mut |_| {}).await.unwrap();
+    let results: Vec<&str> = agent
+        .session
+        .messages()
+        .iter()
+        .filter(|message| matches!(message.role, crate::message::Role::Tool))
+        .filter_map(|message| message.content.as_deref())
+        .collect();
+    assert_eq!(results.len(), 2);
+    assert!(!results[0].contains("[context:"), "{results:?}");
+    assert!(results[1].contains("of 10000 tokens before older work is summarized]"), "{results:?}");
+    fs::remove_dir_all(cwd).unwrap();
+}
+
 /// A child manages the children it started without anything in the turn
 /// getting between them: the calls are answered by the frontend and nothing
 /// else is consulted.

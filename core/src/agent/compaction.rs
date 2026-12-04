@@ -60,6 +60,18 @@ impl Agent {
         self.compact_chars > 0 && self.scaled_load() > self.compact_chars
     }
 
+    /// How full the context is, said after every step. What to read and what to
+    /// leave out is the model's to decide, and it decides better knowing the
+    /// room. It rides the step's last result rather than a message of its own,
+    /// so it is shortened with old output instead of piling up on a small window.
+    pub(super) fn meter(&self) -> String {
+        let used = self.scaled_load() / 4;
+        match self.compact_chars / 4 {
+            0 => format!("\n[context: about {used} tokens]"),
+            room => format!("\n[context: about {used} of {room} tokens before older work is summarized]"),
+        }
+    }
+
     pub(super) fn output_ceiling(&self) -> usize {
         crate::output_ceiling(self.compact_chars)
     }

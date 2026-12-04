@@ -49,7 +49,8 @@ and embedded context.
 
 What an editor draws, it is given: an `apply_patch` arrives as a `diff` it can
 render in place, a `view_image` names the file so the editor can follow along, every
-model request reports how full the context is, and the model and its reasoning
+model request reports how full the context is — and the last tool result of
+each step ends with a `[context: …]` line telling the model the same — and the model and its reasoning
 effort are the session's config options, switched with
 `session/set_config_option`. `session/new` does not wait for the model
 catalogue: the model option lists what this machine already knows — the models
