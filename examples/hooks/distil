@@ -36,8 +36,8 @@ Read the transcript at {session}. It is a finished session in this project.
 Write down only what would save time next time and is not already obvious from
 the code: a constraint that turned out to be true, an approach that failed and
 why, a command that is the right one here, a preference this person stated.
-Use the memory tool — project scope for facts about this repository, user scope
-for how this person works.
+Edit the memory files your <memory> block names: the project file for facts
+about this repository, the user file for how this person works.
 
 Rules, in order of importance:
 - At most three notes. Nothing is better than filler; most sessions teach
@@ -46,7 +46,7 @@ Rules, in order of importance:
 - A note must be durable. Anything true only of this task is not a note.
 - Before adding, read the existing memory: extend or correct an entry rather
   than laying a near-duplicate beside it.
-- Do not touch anything else. No edits, no commands beyond reading.
+- Do not touch anything else. No other edits, no commands beyond reading.
 
 Then stop. Report in one line what you recorded, or that there was nothing.
 """

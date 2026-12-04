@@ -52,9 +52,9 @@ Core admits only behavior required to define one provider-neutral agent turn:
 - the three-role composition contract;
 - tiny dependency-free boundary primitives.
 
-The test is not whether a feature is important. Project memory and standing
-objectives are important, but a valid agent loop can exist without them, so
-they are plugins.
+The test is not whether a feature is important. Project memory and subagents
+are important, but a valid agent loop can exist without them, so they are
+plugins.
 
 The kernel tool `ask_user` performs the loop's human interaction round trip.
 Its schema lives beside its implementation in `core/agent`. A schema must

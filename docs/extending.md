@@ -48,9 +48,8 @@ Do not split by noun alone. Do not merge merely to reduce crate count.
 | Observe or modify a stable loop event | Middleware |
 | Present/drive the whole process | Frontend adapter over the host, outside registry |
 
-A logical plugin may provide several roles when they are one feature. Memory,
-for example, provides a handler and middleware. Avoid separate plugin IDs for
-roles that cannot be selected independently.
+A logical plugin may provide several roles when they are one feature. Avoid
+separate plugin IDs for roles that cannot be selected independently.
 
 ## Add a model tool
 

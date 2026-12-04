@@ -239,10 +239,11 @@ fn the_system_prompt_on_the_wire_matches_its_checked_in_snapshot() {
         .expect("a system message")
         .to_owned();
     // What belongs to the machine rather than to the prompt: where the run
-    // happened, and what it ran on. Replaced rather than regenerated, so the
+    // happened, whose home it was, and what it ran on. Replaced rather than regenerated, so the
     // snapshot is one file everywhere instead of one per developer.
     let rendered = system
         .replace(&work.canonicalize().unwrap().display().to_string(), "<workspace>")
+        .replace(&home.display().to_string(), "<home>")
         .replace(std::env::consts::OS, "<platform>");
     assert_eq!(
         rendered,

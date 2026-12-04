@@ -76,8 +76,10 @@ Owns what a repository teaches an agent:
 
 `Hooks` is loop middleware, and the one thing that may still refuse a tool call
 — a repository's own say over its work, not a policy of the harness.
-`MemoryPlugin` combines a model handler with prompt middleware because storage
-and its injection policy form one feature.
+Memory has no tool: the system prompt names its two files and shows what is in
+them, cut at a ceiling, and the agent edits them like any other file.
+`MemoryPlugin` is only the middleware that keeps what a compaction found worth
+keeping.
 
 ## Local work and extension mechanisms
 

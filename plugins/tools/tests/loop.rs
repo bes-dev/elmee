@@ -277,7 +277,6 @@ async fn a_failing_completion_gate_sends_the_agent_back_to_work() {
 /// so it is the one place this can break.
 #[tokio::test]
 async fn the_system_prompt_is_not_rebuilt_while_the_session_runs() {
-    use elmee_plugin_project::memory::{Scope, Source};
     let cwd = scratch("prompt-not-rebuilt");
     let assembled = elmee_plugin_project::context::system_prompt(&cwd).unwrap();
     let turns = [AssistantTurn::text("first"), AssistantTurn::text("summary"), AssistantTurn::text("second")];
@@ -298,7 +297,7 @@ async fn the_system_prompt_is_not_rebuilt_while_the_session_runs() {
     // What the prompt is built from, changing mid-session — which is what this
     // harness does on its own when compaction keeps a note. The test is worth
     // nothing unless that really would have changed the prompt, so it says so.
-    elmee_plugin_project::memory::apply(Scope::Project, &cwd, Source::Agent, "a note", None).unwrap();
+    elmee_plugin_project::memory::append(&cwd, "a note").unwrap();
     assert_ne!(elmee_plugin_project::context::system_prompt(&cwd).unwrap(), assembled);
 
     agent.set_compact_chars(1);
