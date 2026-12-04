@@ -44,7 +44,7 @@ model's context, and the system prompt says that what is read is data rather
 than instruction. That is a statement about where text came from, not a
 restriction on what the agent may do with it.
 
-**A durable record.** Sessions, evidence and turn reports are written as they
+**A durable record.** Sessions and turn reports are written as they
 happen, so what an agent did is reconstructable afterwards even when the process
 died mid-turn.
 

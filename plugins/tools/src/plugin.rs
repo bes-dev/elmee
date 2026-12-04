@@ -3,7 +3,6 @@
 use std::path::{Path, PathBuf};
 
 use elmee_core::{Plugin, PluginFuture, Registrar, Result, ToolOutcome, message::ToolCall};
-use elmee_plugin_snapshot::Snapshots;
 
 use crate::tools::ToolSet;
 
@@ -13,36 +12,8 @@ impl elmee_core::Handler for ToolSet {
     }
 
     fn execute<'a>(&'a mut self, call: &'a ToolCall) -> PluginFuture<'a, ToolOutcome> {
-        Box::pin(async move {
-            let mut outcome = self.execute_outcome(call).await;
-            outcome.evidence =
-                evidence_command(call, &outcome.output).map(|command| elmee_core::CommandEvidence {
-                    level: elmee_plugin_process::verification_level(&command)
-                        .unwrap_or(elmee_core::evidence::VerificationLevel::Unverified),
-                    command,
-                });
-            outcome
-        })
+        Box::pin(self.execute_outcome(call))
     }
-}
-
-fn evidence_command(call: &ToolCall, output: &str) -> Option<String> {
-    // Where a call says what it ran: its own command, or the check a patch
-    // carried.
-    let field = match call.function.name.as_str() {
-        "exec" => "command",
-        "apply_patch" => "check",
-        _ => return None,
-    };
-    // Evidence is a command that finished here and finished well: one still
-    // going, or one nobody waited for, has proved nothing yet.
-    (!output.contains("[exit status:")
-        && !output.contains("[the check did not run:")
-        && !output.starts_with("Started run ")
-        && !output.contains("is still going"))
-    .then(|| serde_json::from_str::<serde_json::Value>(&call.function.arguments).ok())
-    .flatten()
-    .and_then(|args| args[field].as_str().map(str::to_owned))
 }
 
 impl Plugin for ToolSet {
@@ -60,29 +31,17 @@ impl Plugin for ToolSet {
 /// a non-coding agent can expose another world without inheriting file tools.
 pub struct WorkspacePlugin {
     cwd: PathBuf,
-    snapshots: Option<Snapshots>,
     roots: Vec<PathBuf>,
 }
 
 impl WorkspacePlugin {
     pub fn new(cwd: impl Into<PathBuf>) -> Self {
         let cwd = cwd.into();
-        Self { cwd, snapshots: None, roots: Vec::new() }
+        Self { cwd, roots: Vec::new() }
     }
 
     pub fn with_roots(mut self, roots: Vec<PathBuf>) -> Self {
         self.roots = roots;
-        if self.snapshots.is_some() {
-            self.snapshots = Some(Snapshots::new(&self.cwd).with_roots(self.roots.clone()));
-        }
-        self
-    }
-
-    /// Use the coding application's snapshot store as the workspace content
-    /// identity. Other products do not create a hidden Git store merely by
-    /// installing a filesystem capability.
-    pub fn with_snapshots(mut self) -> Self {
-        self.snapshots = Some(Snapshots::new(&self.cwd).with_roots(self.roots.clone()));
         self
     }
 }
@@ -107,20 +66,11 @@ impl elmee_core::Workspace for WorkspacePlugin {
             .take(4)
             .collect()
     }
-
-    fn fingerprint(&self) -> PluginFuture<'_, Option<String>> {
-        Box::pin(async move {
-            match &self.snapshots {
-                Some(snapshots) => snapshots.fingerprint().await,
-                None => None,
-            }
-        })
-    }
 }
 
 impl Plugin for WorkspacePlugin {
     fn id(&self) -> &'static str {
-        if self.snapshots.is_some() { "snapshot-workspace" } else { "workspace" }
+        "workspace"
     }
 
     fn declare(self, plugins: &mut Registrar) -> Result<()> {

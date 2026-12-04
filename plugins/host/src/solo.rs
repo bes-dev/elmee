@@ -111,14 +111,6 @@ impl Interactor for Runtime {
         rx.await.unwrap_or(InteractionResponse::Cancel)
     }
 
-    async fn refute(&mut self, objective: &str, evidence: &str) -> Option<String> {
-        if self.options.depth > 0 {
-            return None;
-        }
-        let Options { cwd, model, max_tokens, token_ledger, .. } = &self.options;
-        crate::refute::refute(cwd, model, objective, evidence, *max_tokens, token_ledger.as_deref()).await
-    }
-
     fn background_events(&mut self) -> Vec<BackgroundEvent> {
         self.inbox.drain()
     }

@@ -4,7 +4,7 @@
 //!
 //! This crate is deliberately only that. It holds the conversation (`session`),
 //! the turn loop (`agent`), and the loop's own semantics: what may run
-//! (`interaction`) and what counts as proof (`evidence`). Everything
+//! (`interaction`). Everything
 //! the loop cannot do alone — talk to a model, touch a file, run a command,
 //! remember across sessions — arrives through the model [`provider::Provider`],
 //! installed [`plugin::Plugin`] capabilities, and [`interaction::Interactor`]. Implementations live
@@ -14,7 +14,6 @@
 pub mod agent;
 pub mod builder;
 pub mod error;
-pub mod evidence;
 pub mod interaction;
 pub mod message;
 pub mod plugin;
@@ -28,9 +27,8 @@ pub use builder::AgentBuilder;
 pub use error::{Error, Result};
 pub use interaction::{BackgroundEvent, InteractionRequest, InteractionResponse, Interactor};
 pub use plugin::{
-    CommandEvidence, CommandOutcome, CommandSpec, CompletionClaim, CompletionRequest, Handler, Middleware,
-    MiddlewareEffect, MiddlewareEvent, MiddlewarePhase, ModelService, Pending, Plugin, PluginFuture,
-    Registrar, Registry, Services, SessionSeed, ToolOutcome, Workspace,
+    CompletionRequest, Handler, Middleware, MiddlewareEffect, MiddlewareEvent, MiddlewarePhase, ModelService,
+    Pending, Plugin, PluginFuture, Registrar, Registry, Services, SessionSeed, ToolOutcome, Workspace,
 };
 
 /// Seconds since the epoch, for records that carry their age.

@@ -210,31 +210,6 @@ fn a_run_stopped_by_sigterm_still_ends_in_one_record_with_its_totals() {
     let _ = std::fs::remove_dir_all(home.parent().unwrap());
 }
 
-#[test]
-fn a_goal_cannot_hide_its_own_completion_tool() {
-    let (home, work) = scratch("goal-tools");
-    let output = elmee(&home, &work)
-        .args(["--no-session", "--goal", "finish it", "--tools", "read", "hi"])
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("--goal requires goal_done"));
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
-}
-
-#[test]
-fn filtering_out_goal_done_also_removes_the_goal_command() {
-    let (home, work) = scratch("no-goal-command");
-    let output = elmee(&home, &work)
-        .args(["--explain-plugins", "--tools", "read", "-m", "ollama/stub"])
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
-    let composition = String::from_utf8_lossy(&output.stdout);
-    assert!(!composition.contains("goal"), "{composition}");
-    let _ = std::fs::remove_dir_all(home.parent().unwrap());
-}
-
 /// The prompt this product sends, as the provider receives it, against a file
 /// checked in beside this one.
 ///

@@ -117,30 +117,6 @@ struct StubTools {
 
 struct StubWorkspace(std::path::PathBuf);
 
-struct TestContinuation {
-    state: std::rc::Rc<std::cell::RefCell<TestContinuationState>>,
-    definitions: Vec<serde_json::Value>,
-}
-
-#[derive(Default)]
-struct TestContinuationState {
-    objective: Option<String>,
-    turns: usize,
-    max_turns: usize,
-    stopped: bool,
-}
-
-impl Default for TestContinuation {
-    fn default() -> Self {
-        Self {
-            state: std::rc::Rc::new(std::cell::RefCell::new(TestContinuationState::default())),
-            definitions: vec![serde_json::json!({
-                "type":"function","function":{"name":"complete_work","parameters":{}}
-            })],
-        }
-    }
-}
-
 impl StubTools {
     /// Plus the frontend's agent tools, offered the way a real host offers
     /// them: declared by the handler that carries their schemas, so they are
@@ -180,68 +156,22 @@ impl Workspace for StubWorkspace {
     }
 }
 
-impl Handler for TestContinuation {
-    fn definitions(&self) -> &[serde_json::Value] {
-        &self.definitions
-    }
+/// A project's completion check that refuses any answer still claiming
+/// something, the way a failing test suite refuses a finish.
+struct TestCompletionCheck;
 
-    fn execute<'a>(&'a mut self, _: &'a ToolCall) -> PluginFuture<'a, crate::ToolOutcome> {
-        Box::pin(async { crate::ToolOutcome::new(String::new(), true) })
-    }
-    fn commands(&self) -> &[crate::CommandSpec] {
-        &[
-            crate::CommandSpec { name: "test.start", description: "start" },
-            crate::CommandSpec { name: "test.status", description: "status" },
-        ]
-    }
-    fn command(&mut self, name: &str, argument: &str) -> Option<Result<crate::CommandOutcome>> {
-        let mut state = self.state.borrow_mut();
-        match name {
-            "test.start" => {
-                let (objective, turns) = argument.rsplit_once('|').unwrap();
-                *state = TestContinuationState {
-                    objective: Some(objective.into()),
-                    max_turns: turns.parse().unwrap(),
-                    ..Default::default()
-                };
-                Some(Ok(crate::CommandOutcome::message("started")))
-            }
-            "test.status" => Some(Ok(crate::CommandOutcome::message(
-                state
-                    .objective
-                    .as_ref()
-                    .map(|objective| {
-                        let label = if state.stopped { "out of turns" } else { "active" };
-                        format!("continuation [{label}] {objective}")
-                    })
-                    .unwrap_or_else(|| "inactive".into()),
-            ))),
-            _ => None,
-        }
-    }
-}
-
-struct TestContinuationMiddleware(std::rc::Rc<std::cell::RefCell<TestContinuationState>>);
-
-impl crate::Middleware for TestContinuationMiddleware {
+impl crate::Middleware for TestCompletionCheck {
     fn on<'a>(
         &'a mut self,
         event: crate::MiddlewareEvent<'a>,
     ) -> PluginFuture<'a, Result<Vec<crate::MiddlewareEffect>>> {
         Box::pin(async move {
-            let crate::MiddlewareEvent::TurnFinished { .. } = event else { return Ok(Vec::new()) };
-            let mut state = self.0.borrow_mut();
-            if state.objective.is_none() || state.stopped {
-                return Ok(Vec::new());
+            match event {
+                crate::MiddlewareEvent::BeforeFinish { answer } if answer.contains("claim") => {
+                    Err(Error::Tool("the completion check failed: 1 test failing".into()))
+                }
+                _ => Ok(Vec::new()),
             }
-            let prompt = if state.turns >= state.max_turns {
-                state.stopped = true;
-                "start no new work; wrap up"
-            } else {
-                state.turns += 1;
-                "continue the standing objective"
-            };
-            Ok(vec![crate::MiddlewareEffect::Continue(prompt.into())])
         })
     }
 }
@@ -258,9 +188,7 @@ impl Plugin for StubPlugin {
     fn declare(self, registrar: &mut Registrar) -> Result<()> {
         registrar.provide_handler(StubTools::new(&self.cwd))?;
         registrar.provide_service::<dyn Workspace>(std::rc::Rc::new(StubWorkspace(self.cwd)));
-        let continuation = TestContinuation::default();
-        registrar.provide_middleware(TestContinuationMiddleware(continuation.state.clone()))?;
-        registrar.provide_handler(continuation)
+        registrar.provide_middleware(TestCompletionCheck)
     }
 }
 
@@ -350,25 +278,6 @@ async fn an_agent_manages_its_own_children_without_interruption() {
     let tree = transcript(&reaper);
     assert_eq!(tree.matches("[]").count(), 2, "every reaping call was answered: {tree}");
     fs::remove_dir_all(cwd).unwrap();
-}
-
-/// Tool schemas render at the very front of a request, so a set that changes
-/// mid-session throws away the prompt cache and the whole conversation with it —
-/// one turn at roughly twelve times the price of a cached one. Activating a
-/// continuation must therefore change its state and touch nothing else.
-#[test]
-fn activating_a_continuation_leaves_the_set_of_tools_alone() {
-    let cwd = scratch("continuation-tools");
-    let mut agent = agent([AssistantTurn::text("done")], Session::memory(), &cwd);
-
-    let declared = agent.plugins.definitions().to_vec();
-    let named =
-        |tools: &[serde_json::Value], name: &str| tools.iter().any(|tool| tool["function"]["name"] == name);
-    assert!(named(&declared, "complete_work"), "the claim tool is declared from the start");
-
-    agent.plugin_command("test.start", "ship it|4").unwrap();
-    assert_eq!(agent.plugins.definitions(), declared.as_slice(), "activation must not add a tool");
-    let _ = fs::remove_dir_all(cwd);
 }
 
 #[tokio::test]
@@ -469,36 +378,31 @@ async fn separate_agents_charge_one_shared_budget_ledger() {
 }
 
 #[tokio::test]
-async fn required_verification_sends_an_unproven_finish_back_once() {
-    let cwd = scratch("verify");
-    let mut agent = agent(
-        [AssistantTurn::text("first claim"), AssistantTurn::text("honest unverified handoff")],
-        Session::memory(),
-        &cwd,
-    );
-    agent.require_verification(VerificationLevel::Static);
-    let answer = agent.run("finish safely".into(), &mut |_| {}).await.unwrap();
-    assert_eq!(answer, "honest unverified handoff");
-    assert_eq!(agent.evidence().level(), VerificationLevel::Unverified);
-    assert!(transcript(&agent).contains("completion requires Static verification"));
+async fn a_failing_completion_check_sends_the_finish_back_with_its_complaint() {
+    let cwd = scratch("check");
+    let mut agent =
+        agent([AssistantTurn::text("first claim"), AssistantTurn::text("fixed it")], Session::memory(), &cwd);
+    assert_eq!(agent.run("finish safely".into(), &mut |_| {}).await.unwrap(), "fixed it");
+    assert!(transcript(&agent).contains("1 test failing"));
 }
 
+/// An agent that cannot satisfy the check must still be able to end its turn,
+/// and that escape must not carry into the next prompt.
 #[tokio::test]
-async fn verification_escape_is_scoped_to_one_user_turn() {
-    let cwd = scratch("verify-reset");
+async fn the_same_complaint_twice_ends_the_turn_and_the_next_prompt_is_checked_again() {
+    let cwd = scratch("check-reset");
     let mut agent = agent(
         [
             AssistantTurn::text("first claim"),
-            AssistantTurn::text("first honest handoff"),
+            AssistantTurn::text("first claim again"),
             AssistantTurn::text("second claim"),
-            AssistantTurn::text("second honest handoff"),
+            AssistantTurn::text("second claim again"),
         ],
         Session::memory(),
         &cwd,
     );
-    agent.require_verification(VerificationLevel::Static);
-    assert_eq!(agent.run("first".into(), &mut |_| {}).await.unwrap(), "first honest handoff");
-    assert_eq!(agent.run("second".into(), &mut |_| {}).await.unwrap(), "second honest handoff");
+    assert_eq!(agent.run("first".into(), &mut |_| {}).await.unwrap(), "first claim again");
+    assert_eq!(agent.run("second".into(), &mut |_| {}).await.unwrap(), "second claim again");
 }
 
 #[tokio::test]
@@ -523,25 +427,6 @@ async fn compaction_that_frees_nothing_is_not_attempted_again() {
     assert_eq!(agent.run("two".into(), &mut |_| {}).await.unwrap(), "second answer");
     assert!(agent.compaction_is_futile);
     assert!(transcript(&agent).contains("Compaction could not free room"));
-}
-
-#[tokio::test]
-async fn an_exhausted_continuation_says_so_instead_of_claiming_success() {
-    let provider = MockProvider(Mutex::new(VecDeque::from([
-        AssistantTurn::text("one"),
-        AssistantTurn::text("two"),
-        AssistantTurn::text("wrapping up"),
-    ])));
-    let mut plugins = stub_plugins(&std::env::temp_dir());
-    plugins.install(ModelPlugin(provider)).unwrap();
-    plugins.install(Session::memory()).unwrap();
-    let mut agent = Agent::new(plugins, 8, 0, "system".into()).unwrap();
-    agent.plugin_command("test.start", "boil the ocean|1").unwrap();
-    agent.run("start".into(), &mut |_| {}).await.unwrap();
-    let status = agent.plugin_command("test.status", "").unwrap().message;
-    assert!(status.contains("out of turns"), "{status}");
-    assert!(!status.contains("achieved"), "giving up must never render as success");
-    assert!(transcript(&agent).contains("start no new work"));
 }
 
 #[tokio::test]

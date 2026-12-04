@@ -226,7 +226,6 @@ pub struct Runtime {
     incarnation: String,
     pub(super) cwd: PathBuf,
     pub(super) model_aliases: elmee_plugin_provider::registry::ModelAliases,
-    pub(super) require_verification: elmee_core::evidence::VerificationLevel,
     /// The boundary this session was composed with, passed to every child it
     /// starts. A child is a fresh composition, so it is told what its box is
     pub(super) depth: usize,
@@ -302,7 +301,6 @@ impl Runtime {
             name,
             cwd: config.cwd.clone(),
             model_aliases,
-            require_verification: config.require_verification,
             depth: config.depth,
             max_tokens: config.max_tokens,
             token_ledger: config.token_ledger.clone(),
@@ -400,24 +398,6 @@ impl Interactor for Runtime {
         let rx = self.pending.wait(request_id(&request).to_owned());
         let _ = self.events.send(RuntimeEvent::Interaction { origin: None, request });
         rx.await.unwrap_or(InteractionResponse::Cancel)
-    }
-
-    async fn refute(&mut self, objective: &str, evidence: &str) -> Option<String> {
-        let model = self.state.lock().unwrap().model.clone();
-        // A checker that spawned its own checkers would recurse; depth already
-        // stops that, and a child has no business auditing its parent's goal.
-        if self.depth > 0 {
-            return None;
-        }
-        crate::refute::refute(
-            &self.cwd,
-            &model,
-            objective,
-            evidence,
-            self.max_tokens,
-            self.token_ledger.as_deref(),
-        )
-        .await
     }
 
     async fn host_tool(&mut self, call: &ToolCall) -> Option<String> {

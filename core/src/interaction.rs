@@ -52,20 +52,6 @@ pub trait Interactor {
         false
     }
 
-    /// Try to refute a claim that a standing objective is met.
-    ///
-    /// `Some(reason)` blocks the claim; `None` lets it through, and means
-    /// either that nothing could be found against it or that this host has no
-    /// way to check — the two are deliberately the same answer, because
-    /// neither is a reason to refuse.
-    ///
-    /// It lives on this boundary because checking a claim well means reading
-    /// the project with fresh eyes, and a fresh pair of eyes is another agent,
-    /// which is the host's business rather than the loop's.
-    fn refute(&mut self, _objective: &str, _evidence: &str) -> impl Future<Output = Option<String>> + Send {
-        async { None }
-    }
-
     fn background_events(&mut self) -> Vec<BackgroundEvent> {
         Vec::new()
     }

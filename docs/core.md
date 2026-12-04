@@ -18,14 +18,14 @@ The turn state machine. `Agent` owns:
 
 - the system prompt and active `Session`;
 - the resolved `Registry`;
-- workspace capability and evidence manifest;
+- workspace capability;
 - token counters, optional shared ledger and compaction threshold;
 - pending application barriers and finish-gate repetition state.
 
 `agent/mod.rs` orchestrates prompts, background events, provider turns, tools,
 finish gates and public runtime controls. `agent/budget.rs` contains token
-budgeting and `agent/compaction.rs` keeps room in the context. `agent/answers.rs` implements loop-owned answers,
-kernel tools and plugin completion claims.
+budgeting and `agent/compaction.rs` keeps room in the context. `agent/answers.rs` implements loop-owned answers
+and kernel tools.
 
 The module emits `AgentEvent` values rather than calling a UI. Frontends decide
 how text, reasoning, tool progress, compaction and model usage are
@@ -106,30 +106,7 @@ The host boundary.
 
 - user questions;
 - frontend-owned host tools;
-- standing-goal refutation by a fresh host capability;
 - background event injection and acknowledgement.
-
-### `evidence.rs`
-
-Evidence ties a completion claim to the workspace state it observed. Each entry
-records kind, claim, command, tree fingerprint, time, output digest,
-verification level and staleness.
-
-Executable verification levels form an ordered sequence:
-
-```text
-unverified < static < integration < e2e
-```
-
-`external` is deliberately separate rather than pretending to be stronger or
-weaker than executable verification. A changed workspace fingerprint makes
-tree-bound evidence stale. Evidence lives in memory for the life of the agent:
-proof of an earlier run is not proof of this one.
-
-The process plugin understands command ecosystems and supplies neutral
-`CommandEvidence`; core only applies the finish requirement, and the current
-tree fingerprint to what counts as proof. A command the model ran does not, so
-it is recorded without one: a fingerprint is two `git` runs.
 
 ### `text.rs`
 
@@ -187,11 +164,10 @@ The kernel maintains these important invariants:
    middleware has passed the call.
 4. The model sees exactly the resolved, globally filtered tool namespace.
 5. Auxiliary summarization/completion calls receive no tool schemas.
-6. Evidence applies only to the workspace fingerprint it observed.
-7. A fresh user message resets any repeated finish-gate escape.
-8. Background events are deduplicated by durable event ID.
-9. Token usage is charged after every model request, including auxiliary ones.
-10. The runaway step guard returns a recorded explanation rather than silently
+6. A fresh user message resets any repeated finish-gate escape.
+7. Background events are deduplicated by durable event ID.
+8. Token usage is charged after every model request, including auxiliary ones.
+9. The runaway step guard returns a recorded explanation rather than silently
     ending or losing already applied work.
 
 ## API and concurrency invariants

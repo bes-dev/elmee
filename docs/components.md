@@ -102,12 +102,12 @@ images is never sent one. A relative path is resolved against the working
 directory and an absolute one is used as written; an edit built on a stale
 read is refused.
 
-`WorkspacePlugin` independently supplies workspace identity, image attachments
-and fingerprints, optionally backed by explicit snapshots. An application can
+`WorkspacePlugin` independently supplies workspace identity and image
+attachments. An application can
 therefore have a workspace without inheriting the full coding tool set.
 
 This is an integration-heavy crate by design: the stock coding toolkit combines
-process capture, project state paths, snapshots and run tracking. Its public boundary is
+process capture, project state paths and run tracking. Its public boundary is
 the cohesive model-tool set, not isolation from every mechanism it uses.
 
 ### `plugins/atomic`
@@ -132,8 +132,7 @@ gate, and its own dependency cost stays at zero.
 **Kind:** reusable mechanism, not a model-facing plugin.
 
 Centralizes bounded child-process capture, stdin feeding, timeouts and
-controlled environment construction. It also classifies known successful
-verification commands into neutral evidence levels.
+controlled environment construction.
 
 Higher-level components decide which program is meaningful and expose it as a
 tool, hook, MCP server or custom command. This avoids four subtly different
@@ -163,17 +162,6 @@ user's and cannot shadow a server name the user has already given.
 
 Servers are connected once, when the agent is composed; a server that cannot
 start degrades to a warning in the report rather than failing the session.
-
-### `plugins/goal`
-
-**Roles:** handler and continuation middleware.
-
-Owns standing-objective state, slash commands, the `goal_done` completion
-claim, continuation prompts and turn limits. The kernel can test and commit a
-generic completion claim without knowing this plugin or its tool name.
-
-Goal is intentionally not core: a valid turn does not require a standing
-objective.
 
 ## Persistence and observation
 
@@ -248,11 +236,9 @@ Bridges an assembled agent to process-level interaction:
   method surface, no host tools and no mesh, and `mesh` and `project` are not
   linked. What both have — events, the responder, steering, the inbox —
   is `src/events.rs`;
-- `Interactor` implementation answers questions, host tools and goal
-  refutation;
+- `Interactor` implementation answers questions and host tools;
 - `session` is what a frontend may ask besides a turn: past and fresh
-  transcripts, deletion, opening another session, plugin commands and
-  command templates, working-tree checkpoints and running commands;
+  transcripts, deletion, opening another session, command templates, working-tree checkpoints and running commands;
 - the model a person chose, at start or by switching, is remembered for the
   next run.
 
@@ -308,8 +294,7 @@ and `_session/checkout` for the conversation tree. `session/new` does not wait f
 catalogue: it answers with the models the machine already knows, the host asks
 the endpoints in the background when they were not asked recently, and a list
 that changed arrives as a `config_option_update`. Edits are sent
-as diffs, plugin commands and command templates are
-advertised and run, and questions from the model become `elicitation/create`
+as diffs, command templates are advertised and expanded, and questions from the model become `elicitation/create`
 forms.
 `_session/steering` uses the host's existing steering inbox. Session setup runs
 as a connection-owned cancellable job; closing a session runs its hook outside
@@ -338,8 +323,7 @@ passes in — the only thing this crate is told about composition.
 
 Implements one-shot text output and versioned JSONL event output. Every JSONL
 request ends with exactly one terminal result, error or resumable paused
-record. A prompt that names a plugin command runs it, and one that names a
-command template is expanded. It is a log, not a protocol: a spawned agent serves its parent over
+record. A prompt that names a command template is expanded. It is a log, not a protocol: a spawned agent serves its parent over
 ACP instead, so there is no private channel to keep.
 
 Like TUI, it is selected by the application outside the registry.

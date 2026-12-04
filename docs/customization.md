@@ -83,14 +83,9 @@ something, spends one detached agent run writing what is worth keeping into
 `.elmee/memory/`. Everything expensive sits behind a cheap test, because most
 sessions teach nothing and re-reading those would cost more than the work did.
 
-A command the model ran and that finished well is recorded. That record says
-the command passed, not what it tested: its level is read off the words of the
-command line, so it never counts as proof and is not bound to the tree it ran
-on. Proof is a check the harness runs itself, recorded against the tree it
-checked so that later writes make it stale —
-a `before_completion` hook, which may say what it proves with
-`"verifies": "static" | "integration" | "e2e"` — or an independent refutation
-of a goal claim. `--require-verification static|integration|e2e|external`
-refuses a completion the current tree has no such proof for. It refuses once
-per prompt: an agent that cannot produce the proof is told to say so and is
-then let go, and a one-shot run reports `verification_satisfied: false`.
+A `before_completion` hook is the project's completion check. The harness runs
+it itself whenever the agent stops calling tools, and a failure goes back to the
+agent as the reason the work is not done. The same complaint twice lets the
+turn end, so an agent that cannot satisfy the check can still say so; the next
+prompt is checked afresh. To hold an agent to an objective across turns until
+the check passes, run it in a loop: `examples/goal` is that loop.

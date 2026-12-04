@@ -95,21 +95,6 @@ impl Snapshots {
         self.git(&self.index(), &["add", "--all"]).await.map(|_| ())
     }
 
-    /// Content identity of everything a snapshot would restore. Unlike a
-    /// timestamp or the user's HEAD this includes uncommitted edits, new files,
-    /// formatter output, and changes made by Bash or subagents.
-    pub async fn fingerprint(&self) -> Option<String> {
-        let mut trees = Vec::new();
-        for root in std::iter::once(self).chain(&self.roots) {
-            root.scan().await?;
-            trees.push((root.cwd.clone(), root.git(&root.index(), &["write-tree"]).await?));
-        }
-        if self.roots.is_empty() {
-            return trees.pop().map(|(_, tree)| tree);
-        }
-        Some(format!("{:016x}", elmee_core::stable_hash(serde_json::to_vec(&trees).ok()?)))
-    }
-
     /// Recording the tree, as work owed before anything writes to it and not
     /// begun until then.
     pub fn begin(&self) -> Pending {
@@ -221,13 +206,7 @@ mod tests {
         std::fs::write(extra.join("b"), "original extra").unwrap();
         let snapshots = Snapshots::new(&main).with_roots(vec![extra.clone()]);
         let Some(checkpoint) = snapshots.take().await else { return };
-        let before = snapshots.fingerprint().await.unwrap();
         std::fs::write(extra.join("b"), "changed extra").unwrap();
-        assert_ne!(
-            snapshots.fingerprint().await.as_deref(),
-            Some(before.as_str()),
-            "evidence must become stale after an extra-root edit"
-        );
         std::fs::write(main.join("a"), "changed main").unwrap();
         std::fs::write(extra.join("new"), "new file").unwrap();
         let wrong = Snapshots::new(&main);
@@ -266,12 +245,10 @@ mod tests {
         let snapshots = Snapshots::new(&cwd);
         let _ = std::fs::remove_dir_all(&snapshots.git_dir);
         let Some(first) = snapshots.take().await else { return }; // no git: skip
-        let original_tree = snapshots.fingerprint().await.unwrap();
 
         // A later turn rewrites the file and adds another; restoring undoes both.
         std::fs::write(cwd.join("a.txt"), "changed by bash").unwrap();
         std::fs::write(cwd.join("b.txt"), "added by bash").unwrap();
-        assert_ne!(snapshots.fingerprint().await.as_deref(), Some(original_tree.as_str()));
         snapshots.restore(&first).await.unwrap();
 
         assert_eq!(std::fs::read_to_string(cwd.join("a.txt")).unwrap(), "original");

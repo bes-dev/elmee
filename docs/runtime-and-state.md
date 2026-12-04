@@ -24,7 +24,6 @@ per durable conversation, keep each on one local task and route messages to it.
 | State | Semantic owner | Shipped persistence |
 | --- | --- | --- |
 | Active conversation tree | core `Session` | session JSONL adapter |
-| Completion evidence | core `EvidenceManifest` | none: in memory, per run |
 | Project memory | project plugin | workspace `.elmee/memory` |
 | Shared billed-token total | core budget | append-only token ledger |
 | Working-tree checkpoints | snapshot plugin | external Git directory |
@@ -94,21 +93,6 @@ model is told why.
 A request the provider refuses as larger than the model's context is not a
 failure: the room is set below what was refused, made, and the request sent
 again — once. That is how a window nobody declared is learned.
-
-## Evidence and workspace state
-
-Successful commands can return neutral `CommandEvidence`. Core records it as
-having run, which proves nothing and so carries no fingerprint. Project
-completion hooks can emit the same neutral evidence at `BeforeFinish`, where
-it is proof and is recorded with the current workspace fingerprint.
-
-Before accepting a required verification level, core refreshes the fingerprint
-and marks evidence from another tree stale. Evidence is never written to
-disk, so a resumed session proves its claims again.
-
-Snapshots are separate from evidence. A snapshot captures restorable state;
-evidence records an observation about a state. Neither substitutes for the
-other.
 
 ## Process ownership
 

@@ -36,10 +36,6 @@ pub enum Cmd {
     },
     NewSession(Option<PathBuf>),
     OpenSession(PathBuf),
-    Plugin {
-        name: String,
-        arguments: String,
-    },
 }
 
 pub enum Out {
@@ -135,24 +131,6 @@ pub fn spawn(mut driver: Driver, mut runtime_rx: mpsc::UnboundedReceiver<Runtime
             tokio::select! {
                 command = cmd_rx.recv() => {
                     let Some(command) = command else { break };
-                    let command = match command {
-                        Cmd::Plugin { name, arguments } => {
-                            match driver.agent.plugin_command(&name, &arguments) {
-                                Ok(outcome) => match outcome.prompt {
-                                    Some(prompt) => Cmd::Prompt(prompt),
-                                    None => {
-                                        let _ = out_tx.send(Out::Info(outcome.message));
-                                        continue;
-                                    }
-                                },
-                                Err(error) => {
-                                    let _ = out_tx.send(Out::Error(format!("cannot run /{name}: {error}")));
-                                    continue;
-                                }
-                            }
-                        }
-                        other => other,
-                    };
                     match command {
                         Cmd::Prompt(prompt) => {
                             run_turn(
@@ -293,7 +271,6 @@ async fn command_once(command: Cmd, driver: &mut Driver) -> Out {
     let agent = &mut driver.agent;
     match command {
         Cmd::Prompt(_)
-        | Cmd::Plugin { .. }
         | Cmd::SetModel { .. }
         | Cmd::SetReasoningEffort { .. }
         | Cmd::Rewind { .. }

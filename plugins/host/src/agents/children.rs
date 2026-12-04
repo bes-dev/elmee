@@ -421,8 +421,6 @@ impl Runtime {
             name.into(),
             "--agent-depth".into(),
             "1".into(),
-            "--require-verification".into(),
-            self.require_verification.name().into(),
             "--append-system-prompt".into(),
             CHILD_PROMPT.into(),
         ]);

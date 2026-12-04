@@ -46,8 +46,8 @@ retains hook authorization, ordering of effects and atomic patch behavior.
 `--add-dir DIR` can be repeated to name additional workspace directories.
 ACP clients can supply the same list as `additionalDirectories`. The model is
 told their absolute paths, directory instructions arrive when files there are
-first touched, images can be attached from them, and fingerprints
-and rewind checkpoints cover all configured roots. A checkpoint made with a
+first touched, images can be attached from them, and rewind
+checkpoints cover all configured roots. A checkpoint made with a
 different root set is refused before restoring files. These directories do not
 create a permission boundary; elmee retains the authority of its host process.
 
@@ -78,9 +78,6 @@ was rewound over stays in the session as a branch, and `/tree` lists the branche
 Opening a session, switching branch and going back all redraw the conversation
 as it then stands. This is not permanent deletion:
 history and mesh peers' copies are separate records.
-
-Completion evidence is not stored: it describes the working tree one run
-observed, so a resumed session starts with none and proves its claims again.
 
 The ACP `session/delete` operation removes a closed session's transcript and
 what is kept beside it (a torn tail, a token ledger). It requires
@@ -190,7 +187,7 @@ highlighted command — or completes it and waits, when it takes an argument —
 and `Tab` only completes. Reports that only read (`/usage`, `/agents`,
 `/runs`, `/help`) answer at once even while a turn is running; a command that
 needs the agent says it is busy instead of acting later. Important commands include `/model`,
-`/compact`, `/goal`, `/agents`, `/runs`, `/resume`, `/rewind`,
+`/compact`, `/agents`, `/runs`, `/resume`, `/rewind`,
 `/tree`, `/mcp` and `/help`. `! command` runs a command
 as the human in the current terminal and does not send its output to the model.
 
@@ -198,11 +195,10 @@ as the human in the current terminal and does not send its output to the model.
 
 `--json` emits a versioned JSONL stream ending in exactly one terminal record:
 `result`, `error`, or resumable `paused`. Records include streamed text,
-model/tool lifecycle, token use, duration, verification and evidence. This is
+model/tool lifecycle, token use and duration. This is
 the stable surface for scripts and orchestrators — a log, not a protocol:
-nothing is read back. A one-shot prompt of `/name arguments` runs the plugin
-command of that name, or expands the prompt template of that name, as it does
-in the other frontends.
+nothing is read back. A one-shot prompt of `/name arguments` expands the prompt
+template of that name, as it does in the other frontends.
 
 One-shot runs do not offer `ask_user`, since this frontend cannot read an
 answer. TUI and ACP sessions retain interactive questions.
@@ -210,16 +206,20 @@ answer. TUI and ACP sessions retain interactive questions.
 SIGINT exits 130, SIGTERM 143, ordinary failures 1, and resumable provider
 quota exhaustion 75. A run stopped by a signal still ends in one terminal
 record: an `error` whose `signal` is `SIGINT` or `SIGTERM`, carrying the
-tokens, duration, session path and evidence of a `result` up to that moment,
+tokens, duration and session path of a `result` up to that moment,
 so a supervisor that stops a run at its deadline keeps its totals.
 
 ## Goals, background agents and project peers
 
-`--goal TEXT` or `/goal` installs a standing objective. When `--tools` is set,
-it must include `goal_done` to use goals; otherwise the goal plugin and its
-slash command are not installed, and `--goal` is rejected. The goal plugin keeps
-working across turns until the agent declares completion and configured
-verification accepts the claim, or the continuation limit is reached.
+A goal is a loop around elmee, not a mode inside it.
+`examples/goal CHECK OBJECTIVE...` runs the objective, then, while `CHECK`
+fails, continues the same session with the check's output, for at most
+`ELMEE_GOAL_TURNS` passes (25). The check decides when the work is done, not
+the agent's own account of it:
+
+```sh
+examples/goal 'cargo test --quiet' "make the parser accept trailing commas"
+```
 
 The coding host can spawn background agents. Each is a process driven over the
 Agent Client Protocol — the same one an editor drives elmee with — so a

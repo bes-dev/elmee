@@ -429,7 +429,6 @@ pub(super) fn test_config(cwd: &Path, name: &str) -> Options {
         name: Some(name.into()),
         model: "test/model".into(),
         depth: 0,
-        require_verification: elmee_core::evidence::VerificationLevel::Unverified,
         max_tokens: 0,
         token_ledger: None,
     }

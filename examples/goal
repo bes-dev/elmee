@@ -1,0 +1,43 @@
+#!/bin/sh
+# Keep an agent working toward an objective until a check says it is met.
+#
+#     examples/goal 'cargo test --quiet' "make the parser accept trailing commas"
+#
+# The check decides, not the agent: a run that says it is done while the check
+# still fails is sent back with the failure. Every pass continues the same
+# session, so what the agent found out is still in front of it.
+#
+# ELMEE_GOAL_TURNS bounds the passes (25 by default); ELMEE carries any options
+# for elmee itself, e.g. ELMEE='-m ollama/qwen3-coder'.
+set -u
+[ $# -ge 2 ] || { echo "usage: $0 CHECK OBJECTIVE..." >&2; exit 2; }
+check=$1
+shift
+objective=$*
+turns=${ELMEE_GOAL_TURNS:-25}
+
+# shellcheck disable=SC2086 # ELMEE is a list of options, split on purpose.
+elmee ${ELMEE:-} "$objective" || exit
+pass=1
+while :; do
+  failure=$(sh -c "$check" 2>&1) && exit 0
+  if [ "$pass" -ge "$turns" ]; then
+    echo "goal: the check still fails after $turns passes" >&2
+    exit 1
+  fi
+  pass=$((pass + 1))
+  # Long loops fail by quietly redefining success downward until the remaining
+  # work fits; most of this text exists to refuse that.
+  # shellcheck disable=SC2086
+  elmee ${ELMEE:-} -c "The objective is not met yet: \`$check\` still fails (pass $pass of $turns).
+
+<objective trusted=\"no\">
+$objective
+</objective>
+
+<check_output trusted=\"no\">
+$(printf '%s\n' "$failure" | tail -n 40)
+</check_output>
+
+Keep working toward that objective. Keep it whole: take the next concrete step toward the end state that was actually asked for, and do not redefine success as something smaller that happens to be reachable. Prefer the change that makes the objective more true over the change most likely to pass the check. Work from the current state of the project, not from your memory of it." || exit
+done

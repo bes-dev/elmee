@@ -240,7 +240,6 @@ dependencies = [
  "elmee-frontend-headless",
  "elmee-frontend-tui",
  "elmee-host",
- "elmee-plugin-goal",
  "elmee-plugin-ledger",
  "elmee-plugin-mcp",
  "elmee-plugin-mesh",
@@ -336,15 +335,6 @@ dependencies = [
  "elmee-plugin-process",
  "elmee-plugin-project",
  "elmee-plugin-tools",
- "tokio",
-]
-
-[[package]]
-name = "elmee-plugin-goal"
-version = "0.1.1"
-dependencies = [
- "elmee-core",
- "serde_json",
  "tokio",
 ]
 
@@ -449,7 +439,6 @@ version = "0.1.1"
 dependencies = [
  "elmee-core",
  "elmee-plugin-atomic",
- "elmee-plugin-goal",
  "elmee-plugin-paths",
  "elmee-plugin-process",
  "elmee-plugin-project",

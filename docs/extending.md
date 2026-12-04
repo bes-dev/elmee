@@ -10,7 +10,7 @@ Ask these questions in order.
 ### Does it define every valid agent turn?
 
 If no, it does not belong in core. Most features — memory, search, scheduling,
-channels, goals, provider adapters — are optional product capabilities.
+channels, provider adapters — are optional product capabilities.
 
 If yes, verify that the behavior cannot be expressed through an existing
 handler, middleware, service or `Interactor` operation. A new core hook
@@ -136,8 +136,7 @@ the semantic phase that describes its effect:
 
 - `Context` adds trusted application context;
 - `Policy` can reject an operation or finish;
-- `Transform` changes a bounded representation such as compaction text;
-- `Continuation` asks the loop to keep working.
+- `Transform` changes a bounded representation such as compaction text.
 
 Implement only documented event/effect combinations. Middleware should be
 deterministic for the same event and owned state, and must not depend on source

@@ -85,24 +85,6 @@ impl Hooks {
         self.run_bounded(&self.after_session, &HookEvent::AfterSession { session, cwd }, work_timeout()).await
     }
 
-    /// The project's completion checks, each with the level it proves.
-    pub fn completion_checks(&self) -> Vec<elmee_core::CommandEvidence> {
-        self.before_completion
-            .iter()
-            .map(|hook| {
-                let command = std::iter::once(hook.command.clone())
-                    .chain(hook.args.iter().cloned())
-                    .collect::<Vec<_>>()
-                    .join(" ");
-                let level = hook
-                    .verifies
-                    .or_else(|| elmee_plugin_process::verification_level(&command))
-                    .unwrap_or(elmee_core::evidence::VerificationLevel::Unverified);
-                elmee_core::CommandEvidence { command, level }
-            })
-            .collect()
-    }
-
     async fn run(&self, hooks: &[Hook], event: &HookEvent<'_>) -> Result<()> {
         self.run_bounded(hooks, event, HOOK_TIMEOUT).await
     }
@@ -153,12 +135,7 @@ impl elmee_core::Middleware for Hooks {
                     Hooks::after_tool_call(self, call, output).await?
                 }
                 elmee_core::MiddlewareEvent::BeforeFinish { answer } => {
-                    Hooks::before_completion(self, answer).await?;
-                    return Ok(self
-                        .completion_checks()
-                        .into_iter()
-                        .map(elmee_core::MiddlewareEffect::RecordCommandEvidence)
-                        .collect());
+                    Hooks::before_completion(self, answer).await?
                 }
                 _ => {}
             }
@@ -199,12 +176,6 @@ struct Hook {
     command: String,
     #[serde(default)]
     args: Vec<String>,
-    /// What a `before_completion` check proves when it passes: `static`,
-    /// `integration` or `e2e`. Said by the project, because only the project
-    /// knows what its check does; when it is not said, the level is read off
-    /// the command's own words.
-    #[serde(default)]
-    verifies: Option<elmee_core::evidence::VerificationLevel>,
 }
 
 #[derive(Serialize)]

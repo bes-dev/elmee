@@ -6,7 +6,6 @@ use std::{collections::VecDeque, fs, sync::Mutex};
 
 use elmee_core::{
     Agent, Result,
-    evidence::VerificationLevel,
     message::{Message, ToolCall},
     provider::{AssistantTurn, Chunk, Provider},
     session::Session,
@@ -76,9 +75,8 @@ fn plugins(cwd: &std::path::Path) -> elmee_core::Registry {
     let mut plugins = elmee_core::Registry::new();
     plugins.install(ToolSet::discover(cwd.to_owned()).unwrap()).unwrap();
     plugins.install(Hooks::discover(cwd.to_owned()).unwrap()).unwrap();
-    plugins.install(WorkspacePlugin::new(cwd).with_snapshots()).unwrap();
+    plugins.install(WorkspacePlugin::new(cwd)).unwrap();
     plugins.install(elmee_plugin_project::MemoryPlugin::new(cwd)).unwrap();
-    plugins.install(elmee_plugin_goal::GoalPlugin::default()).unwrap();
     plugins
 }
 
@@ -195,11 +193,11 @@ async fn a_snapshot_owed_with_the_prompt_lands_before_any_tool_writes() {
     let _ = fs::remove_dir_all(&cwd);
     fs::create_dir_all(&cwd).unwrap();
     fs::write(cwd.join("file.txt"), "before").unwrap();
-    let snapshots = elmee_plugin_snapshot::Snapshots::new(&cwd);
-    if snapshots.fingerprint().await.is_none() {
+    if std::process::Command::new("git").arg("--version").output().is_err() {
         let _ = fs::remove_dir_all(cwd); // no git on this machine
         return;
     }
+    let snapshots = elmee_plugin_snapshot::Snapshots::new(&cwd);
     let mut agent = agent(
         [
             calling(vec![ToolCall::new(
@@ -233,90 +231,6 @@ async fn a_snapshot_owed_with_the_prompt_lands_before_any_tool_writes() {
         "and what it recorded is the tree as it stood before the tool wrote"
     );
     let _ = fs::remove_dir_all(cwd);
-}
-
-#[tokio::test]
-async fn a_passing_completion_hook_becomes_tree_bound_evidence() {
-    let cwd = std::env::temp_dir().join(format!("elmee-evidence-hook-{}", std::process::id()));
-    fs::create_dir_all(cwd.join(".elmee")).unwrap();
-    fs::write(
-        cwd.join(".elmee/hooks.json"),
-        r#"{"before_completion":[{"command":"sh","args":["-c","exit 0 # test-suite"]}]}"#,
-    )
-    .unwrap();
-    if elmee_plugin_snapshot::Snapshots::new(&cwd).fingerprint().await.is_none() {
-        let _ = fs::remove_dir_all(cwd);
-        return;
-    }
-    let mut agent = Agent::new(
-        {
-            let mut plugins = plugins(&cwd);
-            plugins
-                .install(ModelPlugin(MockProvider(Mutex::new(VecDeque::from([AssistantTurn::text(
-                    "verified",
-                )])))))
-                .unwrap();
-            plugins.install(Session::memory()).unwrap();
-            plugins
-        },
-        4,
-        0,
-        "system".into(),
-    )
-    .unwrap();
-    agent.require_verification(VerificationLevel::Integration);
-    assert_eq!(agent.run("go".into(), &mut |_| {}).await.unwrap(), "verified");
-    assert_eq!(agent.evidence().level(), VerificationLevel::Integration);
-    fs::remove_dir_all(cwd).unwrap();
-}
-
-#[tokio::test]
-async fn a_goal_keeps_working_until_it_is_claimed_and_verified() {
-    let cwd = std::env::temp_dir().join(format!("elmee-goal-test-{}", std::process::id()));
-    fs::create_dir_all(cwd.join(".elmee")).unwrap();
-    // The project's own check rejects a claim that offers no evidence.
-    fs::write(
-        cwd.join(".elmee/hooks.json"),
-        r#"{"before_completion":[{"command":"sh","args":["-c","grep -q 'trust me' && { echo no proof of completion; exit 1; }; exit 0"]}]}"#,
-    )
-    .unwrap();
-    let claim = |evidence: &str| {
-        calling(vec![ToolCall::new(
-            "c",
-            elmee_plugin_goal::DONE_TOOL,
-            serde_json::json!({ "evidence": evidence }).to_string(),
-        )])
-    };
-    let provider = MockProvider(Mutex::new(VecDeque::from([
-        AssistantTurn::text("made a start"),
-        claim("trust me"),
-        AssistantTurn::text("kept going"),
-        claim("proof: the suite is green"),
-        AssistantTurn::text("finished"),
-    ])));
-    let mut agent = Agent::new(
-        {
-            let mut plugins = plugins(&cwd);
-            plugins.install(ModelPlugin(provider)).unwrap();
-            plugins.install(Session::memory()).unwrap();
-            plugins
-        },
-        12,
-        0,
-        "system".into(),
-    )
-    .unwrap();
-    agent.plugin_command(elmee_plugin_goal::COMMAND, "ship the thing").unwrap();
-    let answer = agent.run("start".into(), &mut |_| {}).await.unwrap();
-    assert_eq!(answer, "finished");
-    let tree = transcript(&agent);
-    // Ending a turn without claiming continued the work, with the
-    // objective quoted as data rather than as an instruction...
-    assert!(tree.contains("<goal trusted=\"no\""), "{tree}");
-    // ...and the unevidenced claim was refused by the project's own check.
-    assert!(tree.contains("the completion check refused this claim"), "{tree}");
-    assert!(agent.plugin_command(elmee_plugin_goal::COMMAND, "").unwrap().message.contains("achieved"));
-    fs::remove_dir_all(cwd).unwrap();
 }
 
 #[tokio::test]

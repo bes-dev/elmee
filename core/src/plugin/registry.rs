@@ -8,12 +8,11 @@ struct HandlerEntry {
     value: Box<dyn Handler>,
     definitions: Vec<serde_json::Value>,
     tools: Vec<String>,
-    commands: Vec<CommandSpec>,
 }
 
 impl HandlerEntry {
-    /// What a handler offers is asked once and kept: its schemas and commands
-    /// are never queried again after this.
+    /// What a handler offers is asked once and kept: its schemas are never
+    /// queried again after this.
     fn new(owner: &'static str, value: Box<dyn Handler>) -> Result<Self> {
         let definitions = value.definitions().to_vec();
         let mut tools = Vec::new();
@@ -26,13 +25,7 @@ impl HandlerEntry {
             }
             tools.push(name.to_owned());
         }
-        let commands = value.commands().to_vec();
-        for (index, command) in commands.iter().enumerate() {
-            if commands[..index].iter().any(|known| known.name == command.name) {
-                return Err(Error::Config(format!("handler declares command {} twice", command.name)));
-            }
-        }
-        Ok(Self { owner, value, definitions, tools, commands })
+        Ok(Self { owner, value, definitions, tools })
     }
 }
 
@@ -66,14 +59,6 @@ impl Registrar {
                 return Err(Error::Config(format!("plugin {} declares tool {name} twice", self.owner)));
             }
         }
-        for command in &entry.commands {
-            if self.command_names().any(|known| known == command.name) {
-                return Err(Error::Config(format!(
-                    "plugin {} declares command {} twice",
-                    self.owner, command.name
-                )));
-            }
-        }
         self.handlers.push(entry);
         Ok(())
     }
@@ -89,10 +74,6 @@ impl Registrar {
 
     fn tool_names(&self) -> impl Iterator<Item = &str> {
         self.handlers.iter().flat_map(|handler| handler.tools.iter().map(String::as_str))
-    }
-
-    fn command_names(&self) -> impl Iterator<Item = &str> {
-        self.handlers.iter().flat_map(|handler| handler.commands.iter()).map(|command| command.name)
     }
 }
 
@@ -146,12 +127,6 @@ impl Registry {
         definitions.sort_by(|left, right| {
             left["function"]["name"].as_str().cmp(&right["function"]["name"].as_str())
         });
-        for name in contribution.command_names() {
-            if self.handlers.iter().any(|handler| handler.commands.iter().any(|command| command.name == name))
-            {
-                return Err(Error::Config(format!("plugins collide on command {name}")));
-            }
-        }
         let Registrar { owner, services, middleware, handlers } = contribution;
         self.services.merge(services);
         self.middleware.extend(middleware);
@@ -332,9 +307,6 @@ impl Registry {
                     lines.push(format!("tool {name}: {}", handler.owner));
                 }
             }
-            for command in &handler.commands {
-                lines.push(format!("command {}: {}", command.name, handler.owner));
-            }
         }
         lines.sort_unstable();
         lines.join("\n")
@@ -445,39 +417,10 @@ impl Registry {
             .collect::<Vec<_>>()
             .join("\n\n")
     }
-    pub fn commands(&self) -> Vec<CommandSpec> {
-        let mut commands =
-            self.handlers.iter().flat_map(|handler| handler.commands.iter().copied()).collect::<Vec<_>>();
-        commands.sort_by_key(|command| command.name);
-        commands
-    }
-    pub fn command(&mut self, name: &str, argument: &str) -> Option<Result<CommandOutcome>> {
-        if !self.resolved {
-            return Some(Err(Error::Config("composition must be resolved before commands run".into())));
-        }
-        self.handlers
-            .iter_mut()
-            .find(|handler| handler.commands.iter().any(|command| command.name == name))
-            .and_then(|handler| handler.value.command(name, argument))
-    }
-    pub fn completion_claim(&self, call: &ToolCall) -> Option<CompletionClaim> {
-        self.handler_for(call).and_then(|handler| handler.value.completion_claim(call))
-    }
-    pub fn accept_completion(&mut self, call: &ToolCall) -> bool {
-        self.handler_for_mut(call).is_some_and(|handler| handler.value.accept_completion(call))
-    }
 
     fn model(&self) -> Result<Rc<ModelService>> {
         self.services
             .one::<ModelService>()?
             .ok_or_else(|| Error::Config("no provider plugin is installed".into()))
-    }
-
-    fn handler_for(&self, call: &ToolCall) -> Option<&HandlerEntry> {
-        self.handlers.iter().find(|handler| handler.tools.contains(&call.function.name))
-    }
-
-    fn handler_for_mut(&mut self, call: &ToolCall) -> Option<&mut HandlerEntry> {
-        self.handlers.iter_mut().find(|handler| handler.tools.contains(&call.function.name))
     }
 }

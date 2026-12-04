@@ -303,8 +303,7 @@ async fn compose(
     builder.plugin(hooks)?;
     builder.plugin(
         elmee_plugin_tools::WorkspacePlugin::new(config.cwd.clone())
-            .with_roots(config.additional_dirs.clone())
-            .with_snapshots(),
+            .with_roots(config.additional_dirs.clone()),
     )?;
     builder.plugin(elmee_plugin_project::MemoryPlugin::new(config.cwd.clone()))?;
     // Instructions for a directory arrive with the first tool result that
@@ -313,11 +312,6 @@ async fn compose(
     builder.plugin(
         elmee_plugin_project::Directives::new(config.cwd.clone()).with_roots(config.additional_dirs.clone()),
     )?;
-    // A one-shot run that was given no goal cannot acquire one, so the tool
-    // that ends a goal would be schema sent with every request for nothing.
-    if offered(elmee_plugin_goal::DONE_TOOL) && (config.prompt.is_none() || config.goal.is_some()) {
-        builder.plugin(elmee_plugin_goal::GoalPlugin::default())?;
-    }
     builder.plugin(session)?;
     if let Some(path) = config.token_ledger.clone() {
         builder.plugin(elmee_plugin_ledger::FileTokenLedger::new(path))?;
@@ -348,11 +342,7 @@ async fn compose(
         std::process::exit(0);
     }
     agent.set_token_budget(config.max_tokens);
-    agent.require_verification(config.require_verification);
     agent.set_reasoning_effort(config.reasoning_effort.effort());
-    if let Some(objective) = config.goal.clone() {
-        agent.plugin_command(elmee_plugin_goal::COMMAND, &objective)?;
-    }
 
     // Every mode gets the same runtime and the same driver. What differs is
     // only how long the frontend stays: one turn, until the caller closes the
@@ -364,7 +354,6 @@ async fn compose(
             name: config.name.clone(),
             model: config.model.clone().unwrap_or_default(),
             depth: config.agent_depth,
-            require_verification: config.require_verification,
             max_tokens: config.max_tokens,
             token_ledger: config.token_ledger.clone(),
         },

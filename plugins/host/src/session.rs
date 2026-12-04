@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use elmee_core::{CommandOutcome, Result};
+use elmee_core::Result;
 pub use elmee_plugin_session::Summary;
 
 use crate::Driver;
@@ -100,33 +100,14 @@ impl Driver {
         Ok(())
     }
 
-    /// `/name arguments`, when `name` is a command a plugin owns. Anything
-    /// else is for the model, a slash included.
-    pub fn command(&mut self, text: &str) -> Option<std::result::Result<CommandOutcome, String>> {
-        let rest = text.strip_prefix('/')?;
-        let (name, argument) = rest.split_once(char::is_whitespace).unwrap_or((rest, ""));
-        if !self.agent.plugin_commands().iter().any(|command| command.name == name) {
-            return None;
-        }
-        Some(self.agent.plugin_command(name, argument.trim()).map_err(|error| error.to_string()))
-    }
-
-    /// What a person may type after a slash here: the commands plugins own,
-    /// then the prompt templates the project and the user keep in files.
+    /// What a person may type after a slash here: the prompt templates the
+    /// project and the user keep in files.
     pub fn commands(&self) -> Vec<(String, String)> {
-        let mut commands: Vec<(String, String)> = self
-            .agent
-            .plugin_commands()
-            .iter()
-            .map(|command| (command.name.to_owned(), command.description.to_owned()))
-            .collect();
-        commands.extend(
-            elmee_plugin_command::load(self.runtime.working_directory(), Vec::new())
-                .into_iter()
-                .filter(|command| command.template.is_some())
-                .map(|command| (command.name, command.description)),
-        );
-        commands
+        elmee_plugin_command::load(self.runtime.working_directory(), Vec::new())
+            .into_iter()
+            .filter(|command| command.template.is_some())
+            .map(|command| (command.name, command.description))
+            .collect()
     }
 
     /// A prompt that names a template is the prompt that template expands to,

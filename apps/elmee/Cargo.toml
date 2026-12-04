@@ -26,7 +26,6 @@ elmee-frontend-acp = { version = "0.1.0", path = "../../plugins/acp" }
 elmee-frontend-tui = { version = "0.1.0", path = "../../plugins/tui", optional = true }
 elmee-host = { version = "0.1.0", path = "../../plugins/host", default-features = false }
 elmee-plugin-paths = { version = "0.1.0", path = "../../plugins/paths" }
-elmee-plugin-goal = { version = "0.1.0", path = "../../plugins/goal" }
 elmee-plugin-ledger = { version = "0.1.0", path = "../../plugins/ledger" }
 elmee-plugin-mcp = { version = "0.1.0", path = "../../plugins/mcp" }
 elmee-plugin-mesh = { version = "0.1.0", path = "../../plugins/mesh", optional = true }

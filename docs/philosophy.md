@@ -49,7 +49,6 @@ Core admits only behavior required to define one provider-neutral agent turn:
 - message and session semantics;
 - the host interaction boundary;
 - context compaction;
-- evidence bound to the current workspace state;
 - the three-role composition contract;
 - tiny dependency-free boundary primitives.
 
@@ -75,9 +74,8 @@ Core must not acquire knowledge of:
 
 If core needs a fact about one of these worlds, the component that understands
 that world must classify it and pass a neutral value across an existing
-boundary. For example, the process plugin classifies a successful command into
-a verification level; core only binds that observation to the workspace
-fingerprint.
+boundary. For example, the project plugin runs a repository's completion
+check and hands core only whether it passed and what to say if it did not.
 
 ## Composition is the hard part
 

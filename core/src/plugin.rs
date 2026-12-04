@@ -63,7 +63,6 @@ pub struct ToolOutcome {
     pub output: String,
     pub ok: bool,
     pub completion: Option<CompletionRequest>,
-    pub evidence: Option<CommandEvidence>,
     /// Pictures the tool took, for the model to look at: a screenshot, a
     /// rendered chart. They reach the model in the turn that follows the
     /// results, since no wire lets a result itself carry one for every vendor.
@@ -72,42 +71,7 @@ pub struct ToolOutcome {
 
 impl ToolOutcome {
     pub fn new(output: impl Into<String>, ok: bool) -> Self {
-        Self { output: output.into(), ok, completion: None, evidence: None, images: Vec::new() }
-    }
-}
-
-/// A successful command observation classified by the plugin that knows the
-/// command ecosystem. Core only binds the observation to the current tree.
-pub struct CommandEvidence {
-    pub command: String,
-    pub level: crate::evidence::VerificationLevel,
-}
-
-/// A plugin-owned request to finish a standing objective. The kernel owns the
-/// independent check; the plugin owns the objective and the state transition.
-pub struct CompletionClaim {
-    pub evidence: String,
-    pub context: String,
-}
-
-#[derive(Clone, Copy)]
-pub struct CommandSpec {
-    pub name: &'static str,
-    pub description: &'static str,
-}
-
-pub struct CommandOutcome {
-    pub message: String,
-    pub prompt: Option<String>,
-}
-
-impl CommandOutcome {
-    pub fn message(message: impl Into<String>) -> Self {
-        Self { message: message.into(), prompt: None }
-    }
-
-    pub fn prompt(message: impl Into<String>, prompt: impl Into<String>) -> Self {
-        Self { message: message.into(), prompt: Some(prompt.into()) }
+        Self { output: output.into(), ok, completion: None, images: Vec::new() }
     }
 }
 
@@ -159,10 +123,6 @@ pub enum MiddlewareEvent<'a> {
     BeforeFinish {
         answer: &'a str,
     },
-    TurnFinished {
-        answer: &'a str,
-        out_of_tokens: bool,
-    },
     /// The older part of the conversation is about to be replaced by a
     /// summary; `messages` is that part.
     BeforeCompaction {
@@ -180,12 +140,10 @@ pub enum MiddlewareEffect {
     /// At compaction: text to keep after the summary exactly as given —
     /// what a plugin knows for a fact and a summary could only paraphrase.
     Carry(String),
-    Continue(String),
     ReplaceText {
         text: String,
         notes: usize,
     },
-    RecordCommandEvidence(CommandEvidence),
 }
 
 /// Stable semantic order for global behavior modifiers.
@@ -194,7 +152,6 @@ pub enum MiddlewarePhase {
     Context,
     Policy,
     Transform,
-    Continuation,
 }
 
 /// Composable policy around a turn, ordered by phase and plugin identity.
@@ -221,18 +178,6 @@ pub trait Handler {
     fn report(&self) -> String {
         String::new()
     }
-    fn commands(&self) -> &[CommandSpec] {
-        &[]
-    }
-    fn command(&mut self, _name: &str, _argument: &str) -> Option<Result<CommandOutcome>> {
-        None
-    }
-    fn completion_claim(&self, _call: &ToolCall) -> Option<CompletionClaim> {
-        None
-    }
-    fn accept_completion(&mut self, _call: &ToolCall) -> bool {
-        false
-    }
 }
 
 /// The world of files visible to an agent.
@@ -240,9 +185,6 @@ pub trait Workspace {
     fn cwd(&self) -> &Path;
     fn attachments(&self, _prompt: &str) -> Vec<crate::message::Image> {
         Vec::new()
-    }
-    fn fingerprint(&self) -> PluginFuture<'_, Option<String>> {
-        Box::pin(async { None })
     }
 }
 

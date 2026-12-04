@@ -33,10 +33,6 @@ fn totals(agent: &Agent, started: std::time::Instant) -> Value {
         "input_tokens": input,
         "output_tokens": output,
         "duration_ms": started.elapsed().as_millis(),
-        "verification": agent.evidence().level(),
-        "required_verification": agent.required_verification(),
-        "verification_satisfied": agent.evidence().satisfies(agent.required_verification()),
-        "evidence": agent.evidence().entries,
     })
 }
 
@@ -63,29 +59,6 @@ pub async fn run(
     if json {
         announce_protocol();
     }
-    // A plugin's command is the same command whichever way the prompt came in.
-    let prompt = match driver.command(&prompt) {
-        None => prompt,
-        Some(Ok(outcome)) => match outcome.prompt {
-            Some(prompt) => prompt,
-            None if json => {
-                emit(&result_record(&driver.agent, &outcome.message, started));
-                return Ok(0);
-            }
-            None => {
-                println!("{}", outcome.message);
-                return Ok(0);
-            }
-        },
-        Some(Err(error)) => {
-            if json {
-                emit(&serde_json::json!({"type": "error", "message": error}));
-            } else {
-                eprintln!("elmee: {error}");
-            }
-            return Ok(1);
-        }
-    };
     let mut sigint = signal(SignalKind::interrupt())?;
     let mut sigterm = signal(SignalKind::terminate())?;
     let mut on_event: Box<dyn FnMut(AgentEvent) + Send> = if json {

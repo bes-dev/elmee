@@ -4,7 +4,7 @@
 
 use std::{env, path::PathBuf};
 
-use elmee_core::{DEFAULT_COMPACT_CHARS, Error, Result, evidence::VerificationLevel};
+use elmee_core::{DEFAULT_COMPACT_CHARS, Error, Result};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReasoningEffortSetting {
@@ -58,8 +58,6 @@ pub struct Config {
     /// machine declares in its own files. Empty for every ordinary start; an
     /// editor opening a session is the thing that fills it.
     pub mcp_servers: Vec<elmee_plugin_mcp::Declared>,
-    /// Standing objective to work toward, for runs with no interactive user.
-    pub goal: Option<String>,
     /// The name asked for in the project mesh.
     pub name: Option<String>,
     /// Non-zero for spawned agents; prevents accidental recursive fan-out.
@@ -73,8 +71,6 @@ pub struct Config {
     /// is about attention — a reviewer carrying eleven schemas it will never
     /// call pays for them on every request.
     pub tools: Option<Vec<String>>,
-    /// How much proof a finish needs before the loop accepts it.
-    pub require_verification: VerificationLevel,
 }
 
 /// Interactive sessions follow mature harness semantics: context compacts,
@@ -115,7 +111,6 @@ impl Config {
         let mut prompt = Vec::new();
         let mut json = false;
         let mut acp = false;
-        let mut goal = None;
         let mut name = None;
         let mut agent_depth = 0;
         let mut cwd_override: Option<PathBuf> = None;
@@ -124,7 +119,6 @@ impl Config {
         let mut append_system_prompt: Option<String> = None;
         let mut skills = None;
         let mut tools = None;
-        let mut require_verification = VerificationLevel::Unverified;
         let mut explain = false;
 
         while let Some(arg) = args.next() {
@@ -148,7 +142,6 @@ impl Config {
                 // it out of Config prevents composition diagnostics becoming
                 // agent-loop configuration.
                 "--explain-plugins" => explain = true,
-                "--goal" => goal = Some(next_value(&mut args, "--goal")?),
                 "--name" => name = Some(next_value(&mut args, "--name")?),
                 "--agent-depth" => agent_depth = next_number(&mut args, "--agent-depth")?,
                 "--add-dir" => additional_dirs.push(PathBuf::from(next_value(&mut args, "--add-dir")?)),
@@ -163,26 +156,12 @@ impl Config {
                 }
                 "--skills" => skills = Some(names(&next_value(&mut args, "--skills")?)),
                 "--tools" => tools = Some(names(&next_value(&mut args, "--tools")?)),
-                "--require-verification" => {
-                    require_verification =
-                        VerificationLevel::parse(&next_value(&mut args, "--require-verification")?)?;
-                }
                 "-" => prompt.push("-".to_owned()),
                 value if value.starts_with('-') => {
                     return Err(Error::Config(format!("unknown option: {value}\n\n{HELP}")));
                 }
                 value => prompt.push(value.to_owned()),
             }
-        }
-
-        if goal.is_some()
-            && tools
-                .as_ref()
-                .is_some_and(|tools| !tools.iter().any(|tool| tool == elmee_plugin_goal::DONE_TOOL))
-        {
-            return Err(Error::Config(
-                "--goal requires goal_done in --tools; add it or remove --goal".into(),
-            ));
         }
 
         let cwd = match cwd_override {
@@ -228,14 +207,12 @@ impl Config {
             json,
             acp,
             mcp_servers: Vec::new(),
-            goal,
             name,
             agent_depth,
             system_prompt,
             append_system_prompt,
             skills,
             tools,
-            require_verification,
         })
     }
 }
@@ -305,7 +282,6 @@ Options:
                                serves every session it opens
   --explain-plugins            Resolve the graph, print its stable manifest,
                                and exit before running a frontend
-  --goal TEXT                  Keep working toward TEXT across turns
   --name NAME                  Project-visible name for peer messaging
   --role NAME                  Start as a role declared in .elmee/roles: its
                                instructions, skills and tools
@@ -313,9 +289,6 @@ Options:
   --tools NAMES                Offer only these tools (comma separated)
   --system-prompt TEXT         Replace the built-in system prompt
   --append-system-prompt TEXT  Append TEXT to the system prompt
-  --require-verification LEVEL Refuse a finish the project's own completion
-                               check has not proven: static | integration |
-                               e2e | external (default: unverified)
 
 Provider transports and credentials are declared in ~/.elmee/models.json.
 A provider that lists models offers those; one that lists none is asked what it

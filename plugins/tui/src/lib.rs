@@ -67,7 +67,7 @@ pub async fn run(
     let mut app = App::new(
         options.model.clone(),
         session,
-        commands::load(&options.cwd, driver.agent.plugin_commands()),
+        commands::load(&options.cwd),
         options.cwd.clone(),
         options.persistent_session,
     );

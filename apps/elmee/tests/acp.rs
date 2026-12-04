@@ -1148,32 +1148,6 @@ fn a_project_skill_is_offered_as_a_command_and_expands_before_the_model_sees_it(
     );
 }
 
-/// A command the agent's plugins own runs when an editor sends its name, and
-/// never reaches the model. The menu an editor draws from the advertised list
-/// sends exactly this: a slash, the name, and whatever was typed after.
-#[test]
-fn a_command_the_agent_offers_runs_without_the_model() {
-    let (home, work) = scratch("command");
-    let mut client = Client::start(&home, &work, &stub_provider("the model spoke"), &["--no-session"]);
-    client.hello();
-    let (opened, _) = client.call("session/new", serde_json::json!({ "cwd": work, "mcpServers": [] }));
-    assert!(!client.offered().is_empty(), "the commands follow the session they belong to");
-    let session = opened["result"]["sessionId"].as_str().unwrap().to_owned();
-
-    let asked = client.send(
-        "session/prompt",
-        serde_json::json!({ "sessionId": session, "prompt": [{ "type": "text", "text": "/goal" }] }),
-    );
-    let (answer, updates) = client.wait_full(asked);
-    assert_eq!(answer["result"]["stopReason"], "end_turn", "{answer}");
-    let said: Vec<&str> = updates.iter().filter_map(|update| update["content"]["text"].as_str()).collect();
-    assert!(!said.is_empty(), "the command answered: {updates:?}");
-    assert!(
-        said.iter().all(|text| !text.contains("the model spoke")),
-        "and the model was not asked: {said:?}"
-    );
-}
-
 #[test]
 fn session_handshake_reports_the_claimed_mesh_identity_not_the_requested_name() {
     let (home, work) = scratch("mesh-identity");

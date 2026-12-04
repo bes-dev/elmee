@@ -162,8 +162,8 @@ middleware or a plugin-private helper.
 
 ### One outcome, one owner
 
-`ToolOutcome` carries output, status, optional auxiliary completion, evidence
-and images. The loop does not call a series of post-execution
+`ToolOutcome` carries output, status, optional auxiliary completion and
+images. The loop does not call a series of post-execution
 callbacks that could disagree after handler state changes.
 
 Tool ownership is exact: after resolution, one visible tool name maps to one
@@ -196,7 +196,6 @@ Events currently cover:
 | `BeforeTool` | Before a tool call is prepared or executed. |
 | `AfterTool` | After an executed handler returns. |
 | `BeforeFinish` | Before a no-tool answer may finish. |
-| `TurnFinished` | After finish gates, while continuation is still possible. |
 | `BeforeCompaction` | Before the summarization request, with the messages it will replace. |
 | `Compacting` | After a summary exists, before it is committed. |
 
@@ -204,14 +203,12 @@ Effects are deliberately bounded:
 
 - `AddContext` augments a prompt, a tool result or the compaction request;
 - `Carry` keeps a plugin's own facts verbatim after a summary;
-- `Continue` schedules another loop turn;
-- `ReplaceText` transforms a compaction summary;
-- `RecordCommandEvidence` records a successful completion check.
+- `ReplaceText` transforms a compaction summary.
 
 Middleware is ordered by semantic phase, then plugin ID:
 
 ```text
-Context -> Policy -> Transform -> Continuation
+Context -> Policy -> Transform
 ```
 
 There is no numeric priority space and no general before/after dependency

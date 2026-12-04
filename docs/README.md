@@ -27,7 +27,7 @@ When changing the project, continue with:
 
 - [Components](components.md) — every shipped plugin, adapter and application,
   including why each boundary exists.
-- [Runtime and state](runtime-and-state.md) — sessions, evidence, process
+- [Runtime and state](runtime-and-state.md) — sessions, process
   ownership, supervision and recovery.
 - [Extending Elmee](extending.md) — decision trees, implementation recipes and
   the required tests for a new capability.
@@ -74,8 +74,8 @@ constructor argument. Independent plugin declarations commute: rearranging their
 installation calls must not alter the resolved behavior.
 
 The kernel includes `ask_user` because only the turn loop can reach the
-person behind the frontend. Standing goals, project memory and
-every other product feature remain plugins.
+person behind the frontend. Project memory and every other product
+feature remain plugins.
 
 ## Vocabulary
 

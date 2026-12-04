@@ -67,16 +67,9 @@ pub fn builtin() -> Vec<Command> {
     ]
 }
 
-/// Built-ins plus custom command plugins; project files win over user files.
-pub fn load(cwd: &std::path::Path, plugins: Vec<elmee_core::CommandSpec>) -> Vec<Command> {
-    let mut commands = builtin();
-    commands.extend(plugins.into_iter().map(|spec| Command {
-        name: spec.name.to_owned(),
-        description: spec.description.to_owned(),
-        hint: None,
-        template: None,
-    }));
-    elmee_plugin_command::load(cwd, commands)
+/// Built-ins plus prompt templates; project files win over user files.
+pub fn load(cwd: &std::path::Path) -> Vec<Command> {
+    elmee_plugin_command::load(cwd, builtin())
 }
 
 pub fn route(app: &mut App, line: &str) -> Action {
@@ -236,12 +229,6 @@ pub fn route(app: &mut App, line: &str) -> Action {
                 app.cells.push(Cell::User(line.to_owned()));
                 Action::Expand { template, arguments: arguments.to_owned() }
             }
-            Some(Command { template: None, .. }) => {
-                if app.busy {
-                    app.cells.push(Cell::Info(format!("/{name} runs when the current turn ends")));
-                }
-                Action::Worker(Cmd::Plugin { name: name.to_owned(), arguments: arguments.to_owned() })
-            }
             _ => {
                 app.cells.push(Cell::Error(format!("unknown command: /{name} — /help lists commands")));
                 Action::None
@@ -389,7 +376,7 @@ mod tests {
             fs::write(root.join(".elmee/skills").join(name).join("SKILL.md"), body).unwrap();
         }
 
-        let commands = load(&root, Vec::new());
+        let commands = load(&root);
         let audit = commands.iter().find(|command| command.name == "audit").unwrap();
         assert_eq!(audit.description, "Audit the diff");
         assert!(audit.template.as_deref().unwrap().contains("$ARGUMENTS"));

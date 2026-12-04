@@ -51,7 +51,7 @@ append prompt -> check token budget -> compact if needed -> check token budget
     v
 provider.complete(messages, visible tool schemas)
     |
-    +-- no tool calls --> finish gates --> continuation or answer
+    +-- no tool calls --> finish gates --> answer, or back to work
     |
     `-- tool calls ----> BeforeTool/execute/record --> next model turn
 ```
@@ -75,13 +75,13 @@ Tool calls follow a deliberate authority order:
 
 ```text
 1. settle application barriers
-2. loop-owned answers and completion claims
+2. loop-owned answers
 3. BeforeTool middleware, which a project's hook may refuse at
 4. batch preparation for the calls that survived it
 5. frontend-owned host tools, or handler execution
 6. optional tool-requested model completion without tool schemas
 7. AfterTool middleware
-8. evidence binding and session append
+8. session append
 ```
 
 Loop-owned tools run first because they manipulate private loop state. Host
@@ -97,7 +97,6 @@ denied request from causing an effect during speculative preparation.
 
 - output and success status;
 - an optional auxiliary completion request;
-- command evidence classified by the owning plugin;
 - pictures the tool took for the model to look at.
 
 Keeping these together avoids querying mutable handlers again after execution.
@@ -108,20 +107,15 @@ A model response without tool calls is not automatically final. The kernel
 checks, in order:
 
 1. background events that arrived while the turn ran;
-2. `BeforeFinish` middleware such as project completion hooks;
-3. required non-stale evidence for the current workspace fingerprint;
-4. `TurnFinished` middleware such as a standing-goal continuation.
+2. `BeforeFinish` middleware such as project completion hooks.
 
 A repeated byte-identical finish-gate complaint may let a stuck turn return an
 answer; that escape is cleared on every new user prompt. This prevents an
 unsatisfiable check from hanging forever without weakening later turns.
 
-A standing goal claims completion through its own handler. Core runs the
-`BeforeFinish` gates, asks the host to refute the claim, then tells the exact
-owning handler to commit the state transition. The remaining finish gates —
-evidence and `TurnFinished` — run later, when the model stops calling tools, so
-a committed objective still cannot end a turn that fails them. The objective
-itself never enters core.
+Nothing else keeps a turn alive. Working toward an objective across turns is a
+loop around the agent (`examples/goal`), because the party that can tell the
+work is done is the project's check, and that check already runs here.
 
 ## The system prompt
 
@@ -174,7 +168,6 @@ selected model provider
     + workspace service with snapshots
     + project memory
     + per-directory project directives
-    + standing goals
     + JSONL or memory session
     + optional shared token ledger
     + snapshots

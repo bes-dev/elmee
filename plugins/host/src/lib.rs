@@ -17,7 +17,6 @@ mod events;
 // One runtime or the other, behind one name: an agent that runs others and
 // answers to a name in its project, or an agent on its own.
 pub mod preference;
-mod refute;
 #[cfg(feature = "agents")]
 #[path = "agents/mod.rs"]
 mod runtime;

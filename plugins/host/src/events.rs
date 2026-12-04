@@ -19,9 +19,8 @@ pub struct Options {
     /// The name asked for in the project; the one granted may carry a suffix.
     pub name: Option<String>,
     pub model: String,
-    /// Non-zero for a spawned agent, which may not spawn its own checkers.
+    /// Non-zero for a spawned agent, which may not spawn agents of its own.
     pub depth: usize,
-    pub require_verification: elmee_core::evidence::VerificationLevel,
     /// Aggregate cost ceiling and usage ledger inherited by every child.
     pub max_tokens: u64,
     pub token_ledger: Option<PathBuf>,

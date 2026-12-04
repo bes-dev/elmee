@@ -1,14 +1,13 @@
 //! The calls the agent answers itself.
 //!
 //! Most tools are the tool set's: they touch the project and need nothing but
-//! their arguments. These need something only the loop has — the person at the
-//! other end or completion policy — so they are intercepted
-//! before the tool set sees them. That is the whole rule for what belongs here.
+//! their arguments. This one needs something only the loop has — the person at
+//! the other end — so it is intercepted before the tool set sees it. That is
+//! the whole rule for what belongs here.
 
 use super::{Agent, AgentEvent, Message, Session};
 use crate::{
     Result,
-    evidence::VerificationLevel,
     interaction::{InteractionRequest, InteractionResponse, Interactor},
     message::ToolCall,
 };
@@ -53,8 +52,7 @@ pub(super) fn definitions(interactive: bool) -> Vec<serde_json::Value> {
 
 impl Agent {
     pub(super) fn answers(&self, call: &ToolCall) -> bool {
-        self.plugins.completion_claim(call).is_some()
-            || (call.function.name == ASK_USER && self.plugins.has_tool(ASK_USER))
+        call.function.name == ASK_USER && self.plugins.has_tool(ASK_USER)
     }
 
     /// `Some` when this is one of the calls the loop answers itself.
@@ -63,57 +61,7 @@ impl Agent {
         call: &ToolCall,
         interactor: &mut I,
     ) -> Option<String> {
-        if let Some(claim) = self.plugins.completion_claim(call) {
-            return Some(self.claim_completion(call, &claim, interactor).await);
-        }
-        if call.function.name == ASK_USER && self.plugins.has_tool(ASK_USER) {
-            Some(ask_user(call, interactor).await)
-        } else {
-            None
-        }
-    }
-
-    /// Accept or refuse a claim that the objective is met.
-    ///
-    /// The claim is the agent's, the verdict is the project's: whatever
-    /// `before_finish` checks run here, and a failing check leaves the
-    /// continuation active with the failure as the answer. Nothing else in the loop can be
-    /// talked out of that.
-    pub(super) async fn claim_completion<I: Interactor>(
-        &mut self,
-        call: &ToolCall,
-        claim: &crate::CompletionClaim,
-        interactor: &mut I,
-    ) -> String {
-        // The project's own check first: it is a command, and cheaper than a
-        // second model. It is also the only floor a human declared, so nothing
-        // below may overrule it.
-        if let Err(error) =
-            self.plugins.dispatch(crate::MiddlewareEvent::BeforeFinish { answer: &claim.evidence }).await
-        {
-            return format!("Error: the completion check refused this claim: {error}");
-        }
-        // Then a fresh reader, whose job is to find what is not met. Claiming
-        // and judging must not be the same context, or the audit is the
-        // claimant's own reasoning wearing a different hat.
-        if let Some(reason) = interactor.refute(&claim.context, &claim.evidence).await {
-            return format!("Error: a check of this claim refused it: {reason}");
-        }
-        let tree = self.tree_hash().await;
-        self.evidence.record(
-            "independent_refutation",
-            &claim.evidence,
-            None,
-            tree,
-            "no refutation found",
-            VerificationLevel::External,
-        );
-        match self.plugins.accept_completion(call) {
-            true => "Objective recorded as achieved.".into(),
-            // A claim made after the loop already gave up still counts: the
-            // wrap-up turn is the agent's last chance to be right.
-            false => "Error: no standing objective to finish".into(),
-        }
+        if self.answers(call) { Some(ask_user(call, interactor).await) } else { None }
     }
 }
 

@@ -2,7 +2,6 @@ use serde::Serialize;
 
 use crate::{
     Error, Result,
-    evidence::{EvidenceManifest, VerificationLevel},
     interaction::{Interactor, RejectInteractions},
     message::{Message, Role},
     plugin::{MiddlewareEffect, MiddlewareEvent, Pending, Registry},
@@ -94,8 +93,6 @@ pub struct Agent {
     /// Append-only aggregate usage for the whole process tree. Each charge is
     /// one short write, so concurrent children cannot overwrite one another.
     token_ledger: Option<std::rc::Rc<dyn budget::TokenLedger>>,
-    evidence: EvidenceManifest,
-    required_verification: VerificationLevel,
     /// Application barriers handed over with the prompt and settled before
     /// tools can cause external effects.
     pending_barriers: Vec<Pending>,
@@ -133,7 +130,6 @@ impl Agent {
         let session = plugins.take_session();
         let token_ledger = plugins.token_ledger()?;
         let workspace = plugins.workspace()?;
-        let evidence = EvidenceManifest::default();
         let schema_chars = plugins.definitions().iter().map(|schema| schema.to_string().len()).sum();
         Ok(Self {
             plugins,
@@ -148,8 +144,6 @@ impl Agent {
             compaction_is_futile: false,
             token_budget: 0,
             token_ledger,
-            evidence,
-            required_verification: VerificationLevel::Unverified,
             pending_barriers: Vec::new(),
             workspace,
             guarded: false,
@@ -193,47 +187,9 @@ impl Agent {
         }
     }
 
-    /// Route a domain-specific command to whichever handler published it.
-    pub fn plugin_commands(&self) -> Vec<crate::CommandSpec> {
-        self.plugins.commands()
-    }
-
-    pub fn plugin_command(&mut self, name: &str, argument: &str) -> Result<crate::CommandOutcome> {
-        self.plugins
-            .command(name, argument)
-            .unwrap_or_else(|| Err(Error::Config(format!("no plugin handles command {name}"))))
-    }
-
-    pub fn evidence(&self) -> &EvidenceManifest {
-        &self.evidence
-    }
-
-    pub fn require_verification(&mut self, level: VerificationLevel) {
-        self.required_verification = level;
-    }
-
-    pub fn required_verification(&self) -> VerificationLevel {
-        self.required_verification
-    }
-
     /// How many characters of context are kept before it is summarized.
     pub fn compact_chars(&self) -> usize {
         self.compact_chars
-    }
-
-    async fn tree_hash(&self) -> Option<String> {
-        self.workspace.fingerprint().await
-    }
-
-    async fn refresh_evidence(&mut self) {
-        // Hashing the tree is two `git` runs, and all it can do is mark proof
-        // stale. A command the model ran is not proof, so the usual turn has
-        // nothing to mark and the runs would buy nothing.
-        if !self.evidence.bound_to_a_tree() {
-            return;
-        }
-        let tree = self.tree_hash().await;
-        self.evidence.refresh(tree);
     }
 
     pub async fn run<F>(&mut self, prompt: String, on_event: &mut F) -> Result<String>
@@ -417,10 +373,10 @@ impl Agent {
 
     /// What happens when the model stops calling tools.
     ///
-    /// Three things can still keep the work alive, asked in the order of how
-    /// much authority they have: something that arrived while the turn ran, the
-    /// project's own completion check, and a standing objective. Only when none
-    /// speaks is the answer the answer.
+    /// Two things can still keep the work alive, asked in the order of how
+    /// much authority they have: something that arrived while the turn ran, and
+    /// the project's own completion check. Only when neither speaks is the
+    /// answer the answer.
     async fn finish<I: Interactor>(&mut self, answer: String, interactor: &mut I) -> Result<Ending> {
         if self.inject_background(interactor)? > 0 {
             return Ok(Ending::KeepGoing);
@@ -429,47 +385,8 @@ impl Agent {
         // agent what is wrong and lets it try again — and stops asking once the
         // same complaint comes back unchanged, because an agent that cannot
         // satisfy a gate must still be able to end its turn.
-        let finish_effects =
-            match self.plugins.dispatch(MiddlewareEvent::BeforeFinish { answer: &answer }).await {
-                Ok(effects) => effects,
-                Err(refused) => {
-                    let message = format!("Error: {refused}");
-                    if self.last_gate.as_deref() == Some(&message) {
-                        self.refresh_evidence().await;
-                        return Ok(Ending::Done(answer));
-                    }
-                    self.last_gate = Some(message.clone());
-                    self.session.push(Message::kernel(message))?;
-                    return Ok(Ending::KeepGoing);
-                }
-            };
-        let finish_commands = finish_effects
-            .into_iter()
-            .filter_map(|effect| match effect {
-                MiddlewareEffect::RecordCommandEvidence(evidence) => Some(evidence),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        if !finish_commands.is_empty() {
-            let tree = self.tree_hash().await;
-            for evidence in finish_commands {
-                self.evidence.record(
-                    "completion_hook",
-                    "project completion policy passed",
-                    Some(evidence.command),
-                    tree.clone(),
-                    "passed",
-                    evidence.level,
-                );
-            }
-        }
-        self.refresh_evidence().await;
-        let actual = self.evidence.level();
-        if !self.evidence.satisfies(self.required_verification) {
-            let message = format!(
-                "Error: completion requires {:?} verification, and the current tree has only {:?}. A command you ran counts as having passed, not as proof of what it tested: the proof is the project's own completion check — a before_completion hook in .elmee/hooks.json, which the harness runs itself. If the project has none, say plainly that the work is unverified.",
-                self.required_verification, actual
-            );
+        if let Err(refused) = self.plugins.dispatch(MiddlewareEvent::BeforeFinish { answer: &answer }).await {
+            let message = format!("Error: {refused}");
             if self.last_gate.as_deref() == Some(&message) {
                 return Ok(Ending::Done(answer));
             }
@@ -478,36 +395,14 @@ impl Agent {
             return Ok(Ending::KeepGoing);
         }
         self.last_gate = None;
-        let continuations = self
-            .plugins
-            .dispatch(MiddlewareEvent::TurnFinished {
-                answer: &answer,
-                out_of_tokens: self.tokens_left() == Some(0),
-            })
-            .await?
-            .into_iter()
-            .filter_map(|effect| match effect {
-                MiddlewareEffect::Continue(prompt) => Some(prompt),
-                _ => None,
-            })
-            .collect::<Vec<_>>();
-        if !continuations.is_empty() {
-            let prompt = continuations.join("\n\n");
-            self.session.push(Message::kernel(prompt))?;
-            Ok(Ending::KeepGoing)
-        } else {
-            // No second `refresh_evidence` here: the tree was hashed a few
-            // lines up and nothing between reads the disk, so asking git again
-            // cost two more process starts to learn the same hash.
-            Ok(Ending::Done(answer))
-        }
+        Ok(Ending::Done(answer))
     }
 
     /// Carry out the calls one turn asked for.
     ///
-    /// Four kinds, in a deliberate order: a continuation's completion claim, a question for
-    /// the user, something the frontend answers, and everything else — which
-    /// is the only kind a project's hook gets to refuse.
+    /// Three kinds, in a deliberate order: a question for the user, something
+    /// the frontend answers, and everything else — which is the only kind a
+    /// project's hook gets to refuse.
     async fn run_tools<F, I>(
         &mut self,
         calls: Vec<crate::message::ToolCall>,
@@ -540,9 +435,8 @@ impl Agent {
             self.plugins.prepare_tools(&allowed).await;
         }
         for (index, call) in calls.into_iter().enumerate() {
-            // Loop-owned control calls and a plugin's completion claim need
-            // private turn state, so the loop answers them before ordinary
-            // handlers run.
+            // A loop-owned control call needs private turn state, so the loop
+            // answers it before ordinary handlers run.
             if let Some(result) = self.answer(&call, interactor).await {
                 emit_tool(&call, result, on_event, &mut self.session)?;
                 continue;
@@ -563,8 +457,8 @@ impl Agent {
                 crate::ToolOutcome::new(reason, false)
             } else if let Some(output) = interactor.host_tool(&call).await {
                 // A capability of the active frontend rather than a plugin
-                // effect, so nothing in the graph ran and there is no evidence
-                // or AfterTool to bind. It passed the same gate as any other
+                // effect, so nothing in the graph ran and there is no
+                // AfterTool to bind. It passed the same gate as any other
                 // call, classified by whoever offered its schema, and it
                 // reports failure in prose like the rest of the host layer.
                 let ok = !answers::reported_failure(&output);
@@ -631,21 +525,6 @@ impl Agent {
                         outcome.ok = false;
                     }
                 }
-            }
-            if executed
-                && outcome.ok
-                && let Some(evidence) = outcome.evidence
-            {
-                // No tree hash: it would cost two `git` runs in front of
-                // every command, to date a record that proves nothing.
-                self.evidence.record(
-                    crate::evidence::OBSERVED,
-                    format!("{} completed successfully", evidence.command),
-                    Some(evidence.command),
-                    None,
-                    &outcome.output,
-                    evidence.level,
-                );
             }
             on_event(AgentEvent::ToolEnd {
                 id: call.id.clone(),
@@ -800,11 +679,9 @@ impl Agent {
         self.plugins.context_window()
     }
 
-    /// Swap to another session (for /new and /resume). What was proven in
-    /// the one being left says nothing about this one.
+    /// Swap to another session (for /new and /resume).
     pub fn replace_session(&mut self, session: Session) {
         self.session = session;
-        self.evidence = EvidenceManifest::default();
     }
 }
 

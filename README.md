@@ -88,7 +88,7 @@ git diff | elmee --json --cwd /repo -
 
 `elmee --help` is the complete CLI reference. The [user guide](docs/usage.md)
 covers sessions, rewinding a conversation and the files with it, the terminal
-interface, background agents and goals; [models and configuration](docs/models.md)
+interface, goals and background agents; [models and configuration](docs/models.md)
 covers providers, `models.json` and local models.
 
 ## Integrations
@@ -181,8 +181,9 @@ it, with not one line of agent loop of its own.
 - **[Subagents](docs/usage.md#goals-background-agents-and-project-peers)**
   that are separate processes speaking the same protocol — another elmee, or
   any other ACP agent — and a local mesh for independent agents in one project.
-- **Standing goals** with evidence that a completion claim is true of the
-  tree as it is now.
+- **[Goals](docs/usage.md#goals-background-agents-and-project-peers)** as a
+  loop around the agent that stops when the project's own check passes, not
+  when the agent says it is done.
 
 ## What bounds the agent
 

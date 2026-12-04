@@ -43,29 +43,7 @@ pub(super) fn prompt(server: &mut Connection, id: Option<Value>, params: &Value)
         Taken::Ready(driver, cancel) => {
             let cwd = driver.borrow().runtime.working_directory().to_path_buf();
             let text = prompt_text(params, &cwd);
-            let prompt = match driver.borrow_mut().command(&text) {
-                None => text,
-                Some(Err(error)) => {
-                    release(&server.sessions, &session);
-                    return refuse(INVALID_PARAMS, error);
-                }
-                Some(Ok(outcome)) => {
-                    if !outcome.message.is_empty() {
-                        server.client.update(&session, update::said("agent_message_chunk", &outcome.message));
-                    }
-                    match outcome.prompt {
-                        Some(prompt) => prompt,
-                        None => {
-                            release(&server.sessions, &session);
-                            if let Some(id) = id {
-                                let _ = server.client.out.send(ok(id, json!({ "stopReason": "end_turn" })));
-                            }
-                            return;
-                        }
-                    }
-                }
-            };
-            turn(server.sessions.clone(), server.client.clone(), session, driver, cancel, Some(prompt), id);
+            turn(server.sessions.clone(), server.client.clone(), session, driver, cancel, Some(text), id);
         }
     }
 }
