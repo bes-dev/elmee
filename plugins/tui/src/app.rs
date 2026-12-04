@@ -166,7 +166,8 @@ impl Picker {
 pub struct Panel {
     pub title: String,
     pub body: String,
-    pub tool_language: Option<&'static str>,
+    /// A tool's output, whose diff lines are coloured; a report is plain text.
+    pub tool: bool,
     /// Where the view starts and how much of it one screen holds. A key can
     /// only ask to move; drawing settles what that meant, because the room a
     /// panel gets is decided by the layout and by nothing else.
@@ -176,7 +177,7 @@ pub struct Panel {
 
 impl Panel {
     pub fn new(title: impl Into<String>, body: impl Into<String>) -> Self {
-        Self { title: title.into(), body: body.into(), tool_language: None, offset: 0.into(), page: 1.into() }
+        Self { title: title.into(), body: body.into(), tool: false, offset: 0.into(), page: 1.into() }
     }
 
     pub fn scroll(&self, delta: isize) {
@@ -314,7 +315,7 @@ impl App {
                 self.busy = true;
                 self.started_at = Some(Instant::now());
                 self.clear_stop_confirmation();
-                if self.panel.as_ref().is_some_and(|panel| panel.tool_language.is_some()) {
+                if self.panel.as_ref().is_some_and(|panel| panel.tool) {
                     self.panel = None;
                 }
             }
@@ -588,12 +589,12 @@ impl App {
     pub fn open_tool_output(&mut self) {
         self.panel = self.cells.iter().rev().find_map(|cell| {
             let Cell::Tool { name, arguments, output: Some(output), ok } = cell else { return None };
-            let (body, language) = super::cells::tool_body(name, arguments, output, *ok);
+            let body = super::cells::tool_body(name, arguments, output, *ok);
             if body.trim().is_empty() {
                 return None;
             }
             let mut panel = Panel::new(super::cells::label(name), body);
-            panel.tool_language = Some(language);
+            panel.tool = true;
             Some(panel)
         });
     }

@@ -357,12 +357,10 @@ mod tests {
         let arguments =
             serde_json::json!({"patch": "*** Begin Patch\n*** Update File: a.rs\n-let x = 1;\n+let x = 2;\n*** End Patch"})
                 .to_string();
-        let (body, language) =
-            tool_body("apply_patch", &arguments, "Applied patch to 1 file(s):\nM a.rs", true);
+        let body = tool_body("apply_patch", &arguments, "Applied patch to 1 file(s):\nM a.rs", true);
         assert!(body.contains("-let x = 1;\n+let x = 2;"), "{body:?}");
-        assert!(language.is_empty());
         // A failed patch keeps the error, which is what the user must read.
-        let (body, _) = tool_body("apply_patch", &arguments, "Error: no match", false);
+        let body = tool_body("apply_patch", &arguments, "Error: no match", false);
         assert_eq!(body, "Error: no match");
     }
 

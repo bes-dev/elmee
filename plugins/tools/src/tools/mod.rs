@@ -6,7 +6,6 @@ use std::{
 use serde_json::Value;
 
 mod edit;
-mod files;
 pub(crate) mod images;
 mod schema;
 mod shell;
@@ -152,11 +151,8 @@ impl ToolSet {
     async fn try_execute(&mut self, call: &ToolCall) -> Result<String> {
         let arguments = &call.function.arguments;
         match call.function.name.as_str() {
-            "read" => files::read(&mut self.workspace, &parse(arguments)?),
             "apply_patch" => self.patch(parse(arguments)?).await,
             "exec" => shell::exec(self.workspace.root(), &parse(arguments)?, &mut self.runs).await,
-            "write_run" => shell::feed(self.workspace.root(), &parse(arguments)?).await,
-            "stop_run" => shell::stop(self.workspace.root(), &parse(arguments)?),
             name => Err(Error::Tool(format!("unknown tool: {name}"))),
         }
     }

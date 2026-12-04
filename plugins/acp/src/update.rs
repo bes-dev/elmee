@@ -18,11 +18,11 @@ use serde_json::{Value, json};
 /// only thing every tool has. A patch says what kind of edit it is.
 fn kind(tool: &str, changes: &[Change]) -> &'static str {
     match tool {
-        "read" | "view_image" => "read",
+        "view_image" => "read",
         "apply_patch" if changes.iter().all(|change| change.kind == Kind::Delete) => "delete",
         "apply_patch" if changes.iter().any(|change| change.move_to.is_some()) => "move",
         "apply_patch" => "edit",
-        "exec" | "write_run" | "stop_run" => "execute",
+        "exec" => "execute",
         _ => "other",
     }
 }
@@ -74,9 +74,7 @@ pub(crate) fn start(cwd: &Path, id: &str, name: &str, arguments: &str) -> Value 
         _ => Vec::new(),
     };
     let locations: Vec<Value> = match name {
-        "read" | "view_image" => {
-            parsed["path"].as_str().map(|path| absolute(cwd, path)).into_iter().collect()
-        }
+        "view_image" => parsed["path"].as_str().map(|path| absolute(cwd, path)).into_iter().collect(),
         _ => changes.iter().map(|change| absolute(cwd, &change.path)).collect(),
     };
     json!({

@@ -31,11 +31,9 @@ pub(super) fn lines(panel: &Panel, width: usize, budget: usize) -> Vec<Line> {
         // Wrapped inside the gutter, so a long line stays in the report
         // instead of its second half standing at the left edge like new text.
         .flat_map(|line| {
-            let mut styled = panel.tool_language.map_or_else(
-                || Line::raw(line.to_owned()),
-                |language| super::cells::body_line(line, language),
-            );
-            if panel.tool_language.is_some() {
+            let mut styled =
+                if panel.tool { super::cells::body_line(line) } else { Line::raw(line.to_owned()) };
+            if panel.tool {
                 styled.spans.remove(0); // The pager adds a gutter to each wrapped row.
             }
             wrap_line(styled, width.saturating_sub(4).max(1))

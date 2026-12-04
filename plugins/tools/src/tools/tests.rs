@@ -153,12 +153,12 @@ fn a_plugin_cannot_shadow_a_builtin_tool() {
     let tools = ToolSet::discover(root.clone()).unwrap();
     let mut plugins = elmee_core::Registry::new();
     plugins.install(tools).unwrap();
-    let plugin = Collision(vec![tool("read", "shadow", serde_json::json!({"type": "object"}))]);
+    let plugin = Collision(vec![tool("exec", "shadow", serde_json::json!({"type": "object"}))]);
     let error = match plugins.install(plugin) {
         Ok(_) => panic!("colliding plugin was installed"),
         Err(error) => error,
     };
-    assert!(error.to_string().contains("collides on tool read"), "{error}");
+    assert!(error.to_string().contains("collides on tool exec"), "{error}");
     let _ = fs::remove_dir_all(root);
 }
 
@@ -167,13 +167,16 @@ fn patching(id: &str, patch: &str) -> ToolCall {
     ToolCall::new(id, "apply_patch", serde_json::json!({ "patch": patch }).to_string())
 }
 
+/// Somebody else — a sibling agent, a hook, the editor — changes a file the
+/// agent is about to patch. The patch was written against what the agent saw,
+/// so its context no longer matches and it changes nothing.
 #[tokio::test]
-async fn a_patch_over_someone_else_s_change_is_refused_until_the_file_is_read_again() {
+async fn a_patch_over_someone_else_s_change_fails_and_leaves_theirs() {
     let root = std::env::temp_dir().join(format!("elmee-freshness-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let file = root.join("shared.rs");
-    fs::write(&file, "fn one() {}\n").unwrap();
+    fs::write(&file, "fn one(){ }\n").unwrap();
     let mut tools = ToolSet::discover(root.clone()).unwrap();
 
     // A file that does not exist yet is a decision, not a collision, so
@@ -184,31 +187,14 @@ async fn a_patch_over_someone_else_s_change_is_refused_until_the_file_is_read_ag
     assert!(fresh.1, "{fresh:?}");
     assert_eq!(fs::read_to_string(root.join("new.rs")).unwrap(), "fn new() {}\n");
 
-    let read = tools.execute(&ToolCall::new("1", "read", r#"{"path":"shared.rs"}"#)).await;
-    assert!(read.1);
-    // Somebody else — a sibling agent, a hook, the editor — gets there
-    // first, preserving both size and mtime. Only content identity catches it.
-    let modified = fs::metadata(&file).unwrap().modified().unwrap();
-    fs::write(&file, "fn one(){ }\n").unwrap();
-    fs::File::options()
-        .write(true)
-        .open(&file)
-        .unwrap()
-        .set_times(fs::FileTimes::new().set_modified(modified))
-        .unwrap();
-
     let change = "*** Begin Patch\n*** Update File: shared.rs\n-fn one() {}\n+fn ONE() {}\n*** End Patch";
-    let blind = tools.execute(&patching("2", change)).await;
+    let blind = tools.execute(&patching("1", change)).await;
     assert!(!blind.1, "a stale patch must not report success");
-    assert!(blind.0.contains("changed on disk after you read it"), "{blind:?}");
-    assert!(blind.0.contains("Read it again"), "and say what to do: {blind:?}");
     assert_eq!(fs::read_to_string(&file).unwrap(), "fn one(){ }\n", "theirs survived");
 
-    // Reading again is what makes the write legitimate.
-    assert!(tools.execute(&ToolCall::new("3", "read", r#"{"path":"shared.rs"}"#)).await.1);
     let redone = tools
         .execute(&patching(
-            "4",
+            "2",
             "*** Begin Patch\n*** Update File: shared.rs\n-fn one(){ }\n+fn ONE(){ }\n*** End Patch",
         ))
         .await;
@@ -394,55 +380,44 @@ fn a_hunk_that_does_not_match_is_shown_the_nearest_text_or_the_file_s_end() {
     assert!(edit("", "- nowhere", "x", 0, true).unwrap_err().contains("the file is empty"));
 }
 
-/// The shell as something that can be held a conversation with: started
-/// without waiting, typed to, followed, and ended.
+/// A command nobody waits on comes back at once and says what the model needs
+/// to carry on with ordinary tools: where its output collects, and the process
+/// group that ends it. Its stdin is empty, so one that reads input does not
+/// wait for an answer nobody can send.
 #[tokio::test]
-async fn a_run_takes_input_and_a_look_shows_only_what_is_new() {
-    let root = std::env::temp_dir().join(format!("elmee-run-input-{}", std::process::id()));
+async fn a_run_nobody_waits_on_names_its_log_and_ends_by_its_process_group() {
+    let root = std::env::temp_dir().join(format!("elmee-run-detached-{}", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
     let mut tools = ToolSet::discover(root.clone()).unwrap();
-    let call = |id: &str, name: &str, args: serde_json::Value| ToolCall::new(id, name, args.to_string());
+    let cwd = tools.cwd().to_owned();
+    let call = |id: &str, args: serde_json::Value| ToolCall::new(id, "exec", args.to_string());
 
-    // Nothing is waiting on it, so a command that would never end on its own
-    // still comes back at once.
-    let started = tokio::time::timeout(
+    let asked = tokio::time::timeout(
         std::time::Duration::from_secs(10),
-        tools.execute(&call("1", "exec", serde_json::json!({"command": "cat", "yield_ms": 0}))),
+        tools.execute(&call("0", serde_json::json!({"command": "read answer; echo got:[$answer]"}))),
     )
     .await
-    .expect("yield_ms 0 returns without waiting for the command");
-    assert!(started.1, "{started:?}");
-    let id = started.0.split_whitespace().nth(2).unwrap().trim_end_matches(';').to_owned();
+    .expect("a command reading input sees its end instead of waiting");
+    assert_eq!(asked.0.trim_end(), "got:[]");
 
-    // Typing to it and hearing back are one call: the answer is the point of
-    // the question.
-    let first = tools
-        .execute(&call("2", "write_run", serde_json::json!({"id": id, "input": "hello", "yield_ms": 10_000})))
+    let started = tools
+        .execute(&call("1", serde_json::json!({"command": "echo begun; sleep 60", "yield_ms": 0})))
         .await;
-    assert!(first.0.contains("hello"), "{first:?}");
-    assert!(first.0.contains("still going"), "and the run is still there to be talked to: {first:?}");
+    assert!(started.1 && started.0.contains("nothing is waiting on it"), "{started:?}");
+    let id = started.0.split_whitespace().nth(1).unwrap().to_owned();
+    assert!(started.0.contains(&crate::runs::log_path(&cwd, &id).display().to_string()), "{started:?}");
+    let group = started.0.rsplit("kill -- -").next().unwrap().trim_end_matches(']').to_owned();
 
-    // Nothing to say is a plain look, and there is nothing new to see, because
-    // the last call moved the offset past it.
-    let idle = tools.execute(&call("3", "write_run", serde_json::json!({"id": id, "yield_ms": 200}))).await;
-    assert!(idle.1 && idle.0.contains("written nothing new"), "{idle:?}");
-
-    let second = tools
-        .execute(&call("4", "write_run", serde_json::json!({"id": id, "input": "world", "yield_ms": 10_000})))
-        .await;
-    assert!(second.0.contains("world"), "{second:?}");
-    assert!(!second.0.contains("hello"), "a second look continues rather than repeats: {second:?}");
-
-    assert!(tools.execute(&call("5", "stop_run", serde_json::json!({"id": id}))).await.1);
-    let ended =
-        tools.execute(&call("6", "write_run", serde_json::json!({"id": id, "yield_ms": 10_000}))).await;
-    assert!(ended.0.contains("finished with exit status"), "{ended:?}");
-
-    // A run nobody can reach any more is refused in as many words, never
-    // silently swallowed.
-    let stray = tools.execute(&call("7", "write_run", serde_json::json!({"id": id, "input": "x"}))).await;
-    assert!(!stray.1 && stray.0.contains(&id), "{stray:?}");
+    let ended = tools.execute(&call("2", serde_json::json!({"command": format!("kill -- -{group}")}))).await;
+    assert!(ended.1, "{ended:?}");
+    for _ in 0..100 {
+        if crate::runs::outcome(&cwd, &id).is_some() {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    assert!(crate::runs::outcome(&cwd, &id).is_some(), "the run ended with its group");
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -472,8 +447,6 @@ async fn a_patch_that_fails_partway_puts_back_what_it_had_changed() {
     fs::create_dir_all(root.join("locked")).unwrap();
     fs::write(root.join("a.rs"), "one\n").unwrap();
     let mut tools = ToolSet::discover(root.clone()).unwrap();
-    let read = ToolCall::new("0", "read", serde_json::json!({ "path": "a.rs" }).to_string());
-    assert!(tools.execute(&read).await.1);
     // The directory refuses a new file only once the patch gets to it, after
     // every check before the first write has passed.
     fs::set_permissions(root.join("locked"), fs::Permissions::from_mode(0o555)).unwrap();
@@ -532,11 +505,9 @@ async fn a_command_that_outlives_its_wait_keeps_going_and_says_where() {
         .await;
     assert!(slow.1, "{slow:?}");
     assert!(slow.0.contains("tick"), "what it wrote before the wait ended comes back: {slow:?}");
-    assert!(slow.0.contains("was not stopped"), "{slow:?}");
-    let id = slow.0.rsplit("[run ").next().unwrap().split_whitespace().next().unwrap().to_owned();
-    assert!(
-        tools.execute(&ToolCall::new("3", "stop_run", serde_json::json!({"id": id}).to_string())).await.1
-    );
+    assert!(slow.0.contains("was not stopped") && slow.0.contains("follow it with tail"), "{slow:?}");
+    let group = slow.0.rsplit("kill -- -").next().unwrap().trim_end_matches(']').to_owned();
+    assert!(tools.execute(&call("3", serde_json::json!({"command": format!("kill -- -{group}")}))).await.1);
     fs::remove_dir_all(root).unwrap();
 }
 
@@ -560,22 +531,22 @@ async fn a_precreated_legacy_temp_symlink_is_never_followed() {
     fs::remove_file(outside).unwrap();
 }
 
+/// A pixel, so a path can be looked at without a real picture.
+const GIF: &str = "R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
+
 #[tokio::test]
 async fn a_path_outside_the_working_directory_is_an_ordinary_path() {
     let root = std::env::temp_dir().join(format!("elmee-tool-paths-{}", std::process::id()));
-    let outside = std::env::temp_dir().join(format!("elmee-tool-elsewhere-{}", std::process::id()));
+    let outside = std::env::temp_dir().join(format!("elmee-tool-elsewhere-{}.gif", std::process::id()));
     let _ = fs::remove_dir_all(&root);
     fs::create_dir_all(&root).unwrap();
-    fs::write(root.join("ok.txt"), "ok").unwrap();
-    fs::write(&outside, "elsewhere").unwrap();
+    let pixel = elmee_core::text::unbase64(GIF).unwrap();
+    fs::write(root.join("ok.gif"), &pixel).unwrap();
+    fs::write(&outside, &pixel).unwrap();
     let mut tools = ToolSet::discover(root.clone()).unwrap();
-    let mut read = async |path: serde_json::Value| {
+    let mut look = async |path: serde_json::Value| {
         tools
-            .execute(&elmee_core::message::ToolCall::new(
-                "1",
-                "read",
-                serde_json::json!({ "path": path }).to_string(),
-            ))
+            .execute(&ToolCall::new("1", "view_image", serde_json::json!({ "path": path }).to_string()))
             .await
     };
 
@@ -584,10 +555,10 @@ async fn a_path_outside_the_working_directory_is_an_ordinary_path() {
     // The tools used to answer differently from the shell about the same file,
     // which is what made a skill living in ~/.elmee unreadable while `cat` on
     // it worked.
-    assert_eq!(read(serde_json::json!("ok.txt")).await.0, "ok");
-    assert_eq!(read(serde_json::json!(outside)).await.0, "elsewhere");
+    assert!(look(serde_json::json!("ok.gif")).await.1);
+    assert!(look(serde_json::json!(outside)).await.1);
     let up = format!("../{}", outside.file_name().unwrap().to_string_lossy());
-    assert_eq!(read(serde_json::json!(up)).await.0, "elsewhere");
+    assert!(look(serde_json::json!(up)).await.1);
 
     fs::remove_dir_all(root).unwrap();
     fs::remove_file(outside).unwrap();
@@ -606,9 +577,9 @@ async fn no_input_goes_unanswered() {
     fs::create_dir_all(root.join("inside")).unwrap();
     fs::create_dir_all(&outside).unwrap();
     fs::write(root.join("inside/ok.txt"), "hello\n").unwrap();
-    fs::write(outside.join("secret.txt"), "SECRET\n").unwrap();
+    fs::write(outside.join("secret.gif"), elmee_core::text::unbase64(GIF).unwrap()).unwrap();
     #[cfg(unix)]
-    std::os::unix::fs::symlink(outside.join("secret.txt"), root.join("inside/escape.txt")).unwrap();
+    std::os::unix::fs::symlink(outside.join("secret.gif"), root.join("inside/escape.gif")).unwrap();
 
     let mut tools = ToolSet::discover(root.join("inside")).unwrap();
     let call = |name: &str, args: serde_json::Value| ToolCall {
@@ -621,14 +592,14 @@ async fn no_input_goes_unanswered() {
     // A path leading out of the working directory is followed, in every
     // spelling — including through a symlink, which the shell would have
     // followed all along.
-    let up = format!("../../{}/secret.txt", outside.file_name().unwrap().to_string_lossy());
+    let up = format!("../../{}/secret.gif", outside.file_name().unwrap().to_string_lossy());
     for (label, args) in [
         ("relative", serde_json::json!({ "path": up })),
-        ("symlink", serde_json::json!({"path": "escape.txt"})),
-        ("absolute", serde_json::json!({ "path": outside.join("secret.txt") })),
+        ("symlink", serde_json::json!({"path": "escape.gif"})),
+        ("absolute", serde_json::json!({ "path": outside.join("secret.gif") })),
     ] {
-        let (out, ok) = run("read", args).await;
-        assert!(ok && out.contains("SECRET"), "{label}: {out}");
+        let (out, ok) = run("view_image", args).await;
+        assert!(ok, "{label}: {out}");
     }
     let (out, ok) = run(
         "apply_patch",
@@ -638,19 +609,14 @@ async fn no_input_goes_unanswered() {
     assert!(ok, "a write above the working directory is an ordinary write: {out}");
     assert!(root.join("pwned.txt").exists());
 
-    // A window past the end of a file used to come back empty, which reads as
-    // "the file is empty" — a different fact, and the wrong one to act on.
-    let (out, ok) = run("read", serde_json::json!({"path": "ok.txt", "offset": u64::MAX})).await;
-    assert!(ok && out.contains("past the end"), "an empty window says why: {out}");
-
     // Nothing that arrives malformed is allowed to be a panic or a silence.
     for (label, name, args) in [
         ("unknown tool", "definitely_not_a_tool", serde_json::json!({})),
-        ("arguments that are not an object", "read", serde_json::json!("")),
-        ("a path that is a directory", "read", serde_json::json!({"path": "."})),
-        ("a path with a NUL", "read", serde_json::json!({"path": "ok\u{0}.txt"})),
-        ("a path longer than any", "read", serde_json::json!({"path": "a".repeat(5000)})),
-        ("an offset that cannot be", "read", serde_json::json!({"path": "ok.txt", "offset": -1})),
+        ("arguments that are not an object", "view_image", serde_json::json!("")),
+        ("a path that is a directory", "view_image", serde_json::json!({"path": "."})),
+        ("a path with a NUL", "view_image", serde_json::json!({"path": "ok\u{0}.gif"})),
+        ("a path longer than any", "view_image", serde_json::json!({"path": "a".repeat(5000)})),
+        ("a file that is not a picture", "view_image", serde_json::json!({"path": "ok.txt"})),
     ] {
         let (out, ok) = run(name, args).await;
         assert!(!ok && out.starts_with("Error:"), "{label} answered {ok} with {out:?}");

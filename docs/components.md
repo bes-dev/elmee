@@ -87,22 +87,29 @@ keeping.
 
 **Roles:** handler and workspace service.
 
-`ToolSet` exposes the stock local coding namespace: bounded text reading,
-`view_image` for PNG/JPEG/GIF/WebP content (up to 5 MiB, loaded by signature), one
-grammar-constrained `apply_patch` for every change to a file, a shell family
-(`exec`, `write_run`, `stop_run`) over durable background runs. Listing and searching are commands rather than typed tools,
-because a three-field schema is strictly less than `rg`. `apply_patch` takes an
-optional `check`, a command run once the patch has applied and answered in the
-same result, so an edit and the test that shows it worked are one model request
-instead of two. `write_run` both feeds
-a run and collects what it has written since the last look, so following one
-needs no second verb. Once the model has viewed an image, a command whose
-output names an image it has just written inside the workspace has the last
-one named attached as `view_image` would attach it, when the context window
-has room for a picture in one result; unasked, a model that may not accept
-images is never sent one. A relative path is resolved against the working
-directory and an absolute one is used as written; an edit built on a stale
-read is refused.
+`ToolSet` exposes the stock local coding namespace: `view_image` for
+PNG/JPEG/GIF/WebP content (up to 5 MiB, loaded by signature), one
+grammar-constrained `apply_patch` for every change to a file, and `exec` over
+durable background runs. Reading, listing and searching are commands rather
+than typed tools, because a schema over `cat` or `rg` is strictly less than the
+program the model already knows. `apply_patch` takes an optional `check`, a
+command run once the patch has applied and answered in the same result, so an
+edit and the test that shows it worked are one model request instead of two.
+
+A command still going when its wait ends keeps running as a run: it has an id,
+a log and an exit file, the agent is told when it ends, and the runs a client's
+session started end when the session does. The result names the log and the
+process group, so following a run is `tail` and ending it is `kill`. Its stdin
+is empty, so a command that would ask a question sees end-of-input instead of
+waiting.
+
+Once the model has viewed an image, a command whose output names an image it
+has just written inside the workspace has the last one named attached as
+`view_image` would attach it, when the context window has room for a picture in
+one result; unasked, a model that may not accept images is never sent one —
+nothing else says which models accept them. A relative path is resolved against
+the working directory and an absolute one is used as written; a patch whose
+file changes while it is being applied is refused.
 
 `WorkspacePlugin` independently supplies workspace identity and image
 attachments. An application can

@@ -52,7 +52,7 @@ fn roots(cwd: &Path) -> Vec<PathBuf> {
 fn built_in(name: &str) -> Option<&'static str> {
     match name {
         "research" => Some(
-            "---\ntools: read, exec\n---\n\
+            "---\ntools: exec\n---\n\
              You are here to find out, not to change. Read, search with rg, run \
              what answers a question, and report; write nothing and install \
              nothing, because the agent that asked will act on what you found.\n",
@@ -213,7 +213,7 @@ mod tests {
 
         let research = expand(&cwd, ["--role", "research"].map(str::to_owned).to_vec()).unwrap();
         assert_eq!(research[0], "--tools");
-        for forbidden in ["apply_patch", "write_run"] {
+        for forbidden in ["apply_patch", "view_image"] {
             assert!(!research[1].contains(forbidden), "a researcher cannot {forbidden}: {}", research[1]);
         }
         assert!(research[1].contains("exec"), "and can search: {}", research[1]);

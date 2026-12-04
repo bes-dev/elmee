@@ -46,23 +46,6 @@ fn lang_for(tag: &str) -> Lang {
     }
 }
 
-/// Language tag for a file path, judged by its extension.
-pub fn lang_for_path(path: &str) -> &'static str {
-    match path.rsplit('.').next().unwrap_or_default() {
-        "rs" => "rust",
-        "py" => "python",
-        "js" | "jsx" | "ts" | "tsx" | "mjs" | "json" => "js",
-        "go" => "go",
-        "sh" | "bash" | "zsh" => "sh",
-        "c" | "h" | "cpp" | "hpp" | "cc" | "java" | "kt" | "swift" => "c",
-        "toml" | "ini" => "toml",
-        "yaml" | "yml" => "yaml",
-        "sql" => "sql",
-        "lua" => "lua",
-        _ => "",
-    }
-}
-
 /// Highlight one line of fenced code. Unknown languages still get strings,
 /// numbers, and (where the tag implies one) comments.
 pub fn highlight(line: &str, tag: &str) -> Vec<Span> {

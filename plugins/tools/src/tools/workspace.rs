@@ -8,13 +8,12 @@
 //! with the shell about the same file.
 //!
 //! What this does own is the part that is about correctness rather than
-//! authority: a file changed since it was read is somebody else's work, so an
-//! edit built on a stale read is refused rather than applied.
+//! authority: a file that changes while an edit is being applied to it is
+//! somebody else's work, so the edit is refused rather than applied over it.
 
 use std::{
-    collections::HashMap,
     fs,
-    io::{BufRead, Read},
+    io::Read,
     path::{Component, Path, PathBuf},
 };
 
@@ -26,13 +25,11 @@ pub(super) type Fingerprint = [u8; 32];
 
 pub(super) struct Workspace {
     root: PathBuf,
-    /// Hash of the exact bytes returned by the last `read` of each file.
-    seen: HashMap<PathBuf, Fingerprint>,
 }
 
 impl Workspace {
     pub(super) fn new(root: PathBuf) -> Result<Self> {
-        Ok(Self { root, seen: HashMap::new() })
+        Ok(Self { root })
     }
 
     pub(super) fn root(&self) -> &Path {
@@ -46,59 +43,11 @@ impl Workspace {
         Ok(normalize(&joined))
     }
 
-    /// Read selected lines and hash the whole file in one bounded-memory pass.
-    pub(super) fn read_lines(
-        &mut self,
-        path: &str,
-        offset: usize,
-        limit: usize,
-    ) -> Result<(PathBuf, String)> {
-        const MAX_CAPTURE: usize = 64 * 1024;
-        let target = self.resolve(path)?;
-        let file = fs::File::open(&target)?;
-        let mut reader = std::io::BufReader::new(file);
-        let mut digest = Context::new(&SHA256);
-        let mut output = Vec::new();
-        let mut line = 0_usize;
-        loop {
-            let available = reader.fill_buf()?;
-            if available.is_empty() {
-                break;
-            }
-            digest.update(available);
-            for byte in available {
-                if (offset..offset.saturating_add(limit)).contains(&line) && output.len() < MAX_CAPTURE {
-                    output.push(*byte);
-                }
-                if *byte == b'\n' {
-                    line += 1;
-                }
-            }
-            let consumed = available.len();
-            reader.consume(consumed);
-        }
-        self.seen.insert(target.clone(), digest.finish().as_ref().try_into().expect("SHA-256 length"));
-        let text = String::from_utf8_lossy(&output).trim_end_matches('\n').to_owned();
-        // An empty answer to a window past the end of the file reads as "the
-        // file is empty", which is a different fact and the wrong one to act
-        // on. Saying where the end actually is costs a line and ends the
-        // re-read the other answer invites.
-        if text.is_empty() && offset > 0 && offset >= line {
-            let total = line;
-            return Ok((
-                target,
-                format!("[{path} has {total} lines; the window from line {offset} is past the end]"),
-            ));
-        }
-        Ok((target, text))
-    }
-
     /// Current text plus the identity that must still be current at commit.
     pub(super) fn edit_source(&self, path: &str) -> Result<(PathBuf, PathBuf, String, Fingerprint)> {
         let target = self.resolve(path)?;
         let bytes = fs::read(&target)?;
         let current = fingerprint(&bytes);
-        self.refuse_if_changed(&target, Some(current))?;
         let text =
             String::from_utf8(bytes).map_err(|_| Error::Tool(format!("{} is not UTF-8 text", path)))?;
         Ok((target.clone(), target, text, current))
@@ -114,30 +63,22 @@ impl Workspace {
     }
 
     /// The identity a file must still have for a deletion to be the one asked
-    /// for. Same freshness rule as an edit: what changed since it was read is
-    /// somebody else's work.
+    /// for. Same rule as an edit: what changes meanwhile is somebody else's work.
     pub(super) fn delete_source(&self, path: &str) -> Result<(PathBuf, Fingerprint)> {
         let target = self.resolve(path)?;
         let current = self
             .current_fingerprint(&target)?
             .ok_or_else(|| Error::Tool(format!("{path} does not exist")))?;
-        self.refuse_if_changed(&target, Some(current))?;
         Ok((target, current))
     }
 
-    pub(super) fn remove(&mut self, target: &Path, expected: Fingerprint) -> Result<()> {
+    pub(super) fn remove(&self, target: &Path, expected: Fingerprint) -> Result<()> {
         self.verify(target, Some(expected))?;
         fs::remove_file(target)?;
-        self.seen.remove(target);
         Ok(())
     }
 
-    pub(super) fn commit(
-        &mut self,
-        target: &Path,
-        content: &str,
-        expected: Option<Fingerprint>,
-    ) -> Result<()> {
+    pub(super) fn commit(&self, target: &Path, content: &str, expected: Option<Fingerprint>) -> Result<()> {
         self.verify(target, expected)?;
         // Crash-safe replacement is one mechanism for the whole workspace, and
         // this is now an ordinary path like every other caller's.
@@ -146,7 +87,6 @@ impl Workspace {
             content.as_bytes(),
             elmee_plugin_atomic::Options { preserve_mode: true, ..Default::default() },
         )?;
-        self.seen.remove(target);
         Ok(())
     }
 
@@ -173,13 +113,6 @@ impl Workspace {
             }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(error) => Err(error.into()),
-        }
-    }
-
-    fn refuse_if_changed(&self, target: &Path, current: Option<Fingerprint>) -> Result<()> {
-        match self.seen.get(target) {
-            Some(seen) if current != Some(*seen) => Err(changed(target)),
-            _ => Ok(()),
         }
     }
 }
@@ -210,7 +143,7 @@ pub(super) fn fingerprint(bytes: &[u8]) -> Fingerprint {
 
 fn changed(target: &Path) -> Error {
     Error::Tool(format!(
-        "{} changed on disk after you read it — another agent, a command, or the editor wrote to it. Read it again and redo this change against the new contents; applying yours now would drop theirs.",
+        "{} changed on disk while this patch was being applied — another agent, a command, or the editor wrote to it. Look at it again and redo this change against the new contents; applying yours now would drop theirs.",
         target.display()
     ))
 }

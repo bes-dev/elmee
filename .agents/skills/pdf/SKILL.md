@@ -72,8 +72,8 @@ Here `$workdir` must be the directory returned by `mktemp -d`.
 Rendering produces images; it does not mean you have inspected them.
 Use `view_image` on the rendered file to send its pixels to the current
 model. It accepts PNG, JPEG, GIF and WebP up to 5 MiB; resize larger pages
-with system tools first. Elmee's `read` is text-only: do not send PNG bytes
-to it or claim visual review from a filename or successful renderer exit.
+with system tools first. A command's output is text only: do not print PNG
+bytes or claim visual review from a filename or successful renderer exit.
 If `view_image` or another image-capable tool is not offered,
 ask the user to attach the relevant rendered image in a supported frontend
 or explain that visual verification is unavailable. Describe results as

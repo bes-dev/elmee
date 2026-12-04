@@ -48,7 +48,7 @@ and embedded context.
 ## What a client is given to draw
 
 What an editor draws, it is given: an `apply_patch` arrives as a `diff` it can
-render in place, a `read` names the file so the editor can follow along, every
+render in place, a `view_image` names the file so the editor can follow along, every
 model request reports how full the context is, and the model and its reasoning
 effort are the session's config options, switched with
 `session/set_config_option`. `session/new` does not wait for the model

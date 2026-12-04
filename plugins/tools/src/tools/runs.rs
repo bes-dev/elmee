@@ -15,9 +15,10 @@
 //!
 //! Here they cost almost nothing, because each is something the project
 //! already has. The name is a file under the project's state directory; the
-//! output is an ordinary file, so `read` is all that is needed to look at it;
-//! and the state is *derived* — a run is finished exactly when its exit file
-//! exists — which is the same trick presence and the board already use.
+//! output is an ordinary file, so `tail` is all that is needed to follow it and
+//! `kill` on its process group all that is needed to end it; and the state is
+//! *derived* — a run is finished exactly when its exit file exists — which is
+//! the same trick presence and the board already use.
 //!
 //! Every command starts this way, whether or not it is expected to be slow.
 //! That is what makes running out of time a demotion rather than a death: the
@@ -25,19 +26,18 @@
 //! longer is all "moving it to the background" has to mean.
 
 use std::{
-    collections::HashMap,
     fs,
     io::{Read, Seek, SeekFrom},
     path::{Path, PathBuf},
     process::Stdio,
-    sync::{Arc, LazyLock, Mutex},
+    sync::{LazyLock, Mutex},
     time::Duration,
 };
 
 use serde::{Deserialize, Serialize};
 use tokio::{
     io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWriteExt},
-    process::{ChildStdin, Command},
+    process::Command,
     sync::{mpsc, oneshot},
 };
 
@@ -46,13 +46,6 @@ use crate::{Error, Result};
 /// Two commands started in the same second from the same process would
 /// otherwise share an id, and the second would overwrite the first's log.
 static SEQUENCE: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
-/// The runs this process can still speak to. Everything else about a run is
-/// derived from files, so a restart loses nothing but this: a pipe cannot be
-/// re-opened, which is why typing to a recovered run is refused rather than
-/// silently dropped.
-static LIVE: LazyLock<Mutex<HashMap<String, Arc<tokio::sync::Mutex<ChildStdin>>>>> =
-    LazyLock::new(Mutex::default);
 
 /// A run may live for days. Its log is useful, but not entitled to the disk.
 const MAX_RUN_LOG: u64 = 2 * 1024 * 1024;
@@ -64,10 +57,6 @@ pub const MAX_RUN_OUTPUT: u64 = 48 * 1024;
 const KEPT_LOGS: usize = 8;
 const MAX_ACTIVE_RUNS: usize = 8;
 const LOG_TRUNCATED: &[u8] = b"[older run output truncated]\n";
-/// How often a wait looks again. The answer is on disk, so following a run is
-/// reading a file that grows; nothing is gained by being cleverer than that.
-const POLL: Duration = Duration::from_millis(50);
-
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Run {
     pub id: String,
@@ -75,18 +64,6 @@ pub struct Run {
     pub started: u64,
     #[serde(default)]
     pub pid: Option<u32>,
-    /// How far into the log the agent has already been shown. Kept with the
-    /// run rather than in memory, so a second wait continues where the first
-    /// stopped even across the restart the rest of this design survives.
-    #[serde(default)]
-    pub read: u64,
-}
-
-/// What one look at a run saw: whatever it wrote since the last look, and how
-/// it stands now.
-pub struct Progress {
-    pub output: String,
-    pub exit: Option<i32>,
 }
 
 pub struct StartedRun {
@@ -105,6 +82,11 @@ impl StartedRun {
 
 pub fn directory(cwd: &Path) -> PathBuf {
     elmee_plugin_paths::project_state_directory(cwd).join("runs")
+}
+
+/// Where a run's output collects, for the agent to follow with `tail`.
+pub fn log_path(cwd: &Path, id: &str) -> PathBuf {
+    log_path_in(&directory(cwd), id)
 }
 
 fn log_path_in(base: &Path, id: &str) -> PathBuf {
@@ -229,11 +211,9 @@ async fn start_in(cwd: &Path, base: &Path, command: &str, grouped: bool) -> Resu
         .arg("-c")
         .arg(command)
         .current_dir(cwd)
-        // A pipe rather than nothing, so a command that stops to ask something
-        // can be answered. The cost is that a command reading input nobody
-        // sends waits instead of seeing end-of-input — which is the demotion
-        // this whole module is built around, not a hang.
-        .stdin(Stdio::piped())
+        // Nothing, so a command that stops to ask something sees end-of-input
+        // at once instead of waiting for an answer nobody can send.
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     if grouped {
@@ -242,17 +222,13 @@ async fn start_in(cwd: &Path, base: &Path, command: &str, grouped: bool) -> Resu
     let mut child = process.spawn().map_err(|error| Error::Tool(format!("cannot start command: {error}")))?;
     let stdout = child.stdout.take().ok_or_else(|| Error::Tool("run has no stdout".into()))?;
     let stderr = child.stderr.take().ok_or_else(|| Error::Tool("run has no stderr".into()))?;
-    if let Some(stdin) = child.stdin.take() {
-        live().insert(id.clone(), Arc::new(tokio::sync::Mutex::new(stdin)));
-    }
-    let run = Run { id: id.clone(), command: command.to_owned(), started, pid: child.id(), read: 0 };
+    let run = Run { id: id.clone(), command: command.to_owned(), started, pid: child.id() };
     let record = record_path_in(base, &id);
     fs::write(&record, serde_json::to_vec(&run).unwrap_or_default())?;
     let exit = exit_path_in(base, &id);
     let (finished_tx, finished) = oneshot::channel();
     tokio::spawn(async move {
         let _slot = slot;
-        let _stdin = Closing(id);
         let (tx, rx) = mpsc::channel(16);
         let stdout = drain(stdout, tx.clone());
         let stderr = drain(stderr, tx);
@@ -276,118 +252,38 @@ async fn start_in(cwd: &Path, base: &Path, command: &str, grouped: bool) -> Resu
     Ok(StartedRun { run, finished })
 }
 
-fn live() -> std::sync::MutexGuard<'static, HashMap<String, Arc<tokio::sync::Mutex<ChildStdin>>>> {
-    LIVE.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+/// What a run still going has written so far, bounded the way its final
+/// output will be.
+pub fn peek(cwd: &Path, id: &str, limit: u64) -> String {
+    read_span(&log_path(cwd, id), limit).map_or_else(|_| String::new(), |(text, _)| text)
 }
 
-/// Closes the run's end of the pipe when its supervisor stops, whatever
-/// stopped it. A writer left in the map would be a promise the process cannot
-/// keep.
-struct Closing(String);
-
-impl Drop for Closing {
-    fn drop(&mut self) {
-        live().remove(&self.0);
-    }
-}
-
-/// Send `input` to a live run. Only this process holds the pipe, so a run
-/// recovered from disk is refused in as many words rather than swallowing it.
-pub async fn feed(cwd: &Path, id: &str, input: &str, newline: bool) -> Result<()> {
-    let stdin = live().get(id).cloned().ok_or_else(|| {
-        Error::Tool(if list(cwd).iter().any(|run| run.id == id) {
-            format!(
-                "run {id} was started before this session, so its input can no longer be reached; \
-                 stop it and start it again if you need to type to it"
-            )
-        } else {
-            format!("no live run {id}")
-        })
-    })?;
-    let mut stdin = stdin.lock().await;
-    let mut bytes = input.as_bytes().to_vec();
-    if newline {
-        bytes.push(b'\n');
-    }
-    stdin
-        .write_all(&bytes)
-        .await
-        .map_err(|error| Error::Tool(format!("cannot write to run {id}: {error}")))?;
-    stdin.flush().await.map_err(|error| Error::Tool(format!("cannot write to run {id}: {error}")))?;
-    Ok(())
-}
-
-/// Watch a run until it writes something new, ends, or `wait` runs out.
-///
-/// Polling, because the state is already two files: a log that grows and an
-/// exit that appears. That makes following a run this process did not start
-/// exactly as reliable as following one it did.
-pub async fn follow(cwd: &Path, id: &str, wait: Duration, limit: u64) -> Result<Progress> {
-    let base = directory(cwd);
-    let record = record_path_in(&base, id);
-    let mut run: Run =
-        fs::read(&record).ok().and_then(|data| serde_json::from_slice(&data).ok()).ok_or_else(|| {
-            Error::Tool(format!(
-                "no run {id} is waiting to be read; either the id is \
-                                            wrong or the run ended and its output was already handed over"
-            ))
-        })?;
-    let deadline = tokio::time::Instant::now() + wait;
-    loop {
-        // The exit file is written after the log is complete, so reading the
-        // log second can never miss a finished run's last words.
-        let exit = outcome_in(&base, id);
-        let (output, read) = read_since(&log_path_in(&base, id), run.read, limit);
-        if !output.is_empty() || exit.is_some() || tokio::time::Instant::now() >= deadline {
-            match exit {
-                // Handed over once: the inbox must not report an ending the
-                // agent has already been told about to its face.
-                Some(_) => forget_in(&base, id),
-                None => {
-                    run.read = read;
-                    let _ = fs::write(&record, serde_json::to_vec(&run).unwrap_or_default());
-                }
-            }
-            return Ok(Progress { output, exit });
-        }
-        tokio::time::sleep(POLL).await;
-    }
-}
-
-/// The log past `from`, and where the next look should start. A rotated log is
-/// shorter than the offset; re-reading it is the honest answer, because what
-/// stood between the two is gone.
-fn read_since(path: &Path, from: u64, limit: u64) -> (String, u64) {
-    read_span(path, from, limit).map_or((String::new(), from), |(text, length, _)| (text, length))
-}
-
-/// The log from `from` to its end in about `limit` bytes, and whether it was
-/// cut. Over the limit it keeps both ends: a command says what it is doing
-/// first and how it went last — a page its address, a build its failure — so
-/// neither end alone is the useful one. The log is named last, where a later
-/// cut that keeps the ends still keeps it, so the rest can be searched there.
-fn read_span(path: &Path, from: u64, limit: u64) -> std::io::Result<(String, u64, bool)> {
+/// The log in about `limit` bytes, and whether it was cut. Over the limit it
+/// keeps both ends: a command says what it is doing first and how it went last
+/// — a page its address, a build its failure — so neither end alone is the
+/// useful one. The log is named last, where a later cut that keeps the ends
+/// still keeps it, so the rest can be searched there.
+fn read_span(path: &Path, limit: u64) -> std::io::Result<(String, bool)> {
     let mut file = fs::File::open(path)?;
     let length = file.metadata()?.len();
-    let from = if length < from { 0 } else { from };
     let mut read = |start: u64, bytes: u64| -> std::io::Result<String> {
         file.seek(SeekFrom::Start(start))?;
         let mut buffer = Vec::new();
         (&mut file).take(bytes).read_to_end(&mut buffer)?;
         Ok(String::from_utf8_lossy(&buffer).into_owned())
     };
-    if length - from <= limit {
-        return Ok((read(from, limit)?, length, false));
+    if length <= limit {
+        return Ok((read(0, limit)?, false));
     }
     let half = limit / 2;
     let text = format!(
         "{}\n[… {} bytes left out here …]\n{}\n[the run's log, to search or read for the rest: {}]",
-        read(from, half)?,
-        length - from - 2 * half,
+        read(0, half)?,
+        length - 2 * half,
         read(length - half, half)?,
         path.display()
     );
-    Ok((text, length, true))
+    Ok((text, true))
 }
 
 fn claim_slot_in(base: &Path) -> Result<fs::File> {
@@ -407,7 +303,7 @@ fn claim_slot_in(base: &Path) -> Result<fs::File> {
 }
 
 /// Stop the whole process group recorded for a live run.
-pub fn stop(cwd: &Path, id: &str, force: bool) -> Result<()> {
+fn stop(cwd: &Path, id: &str, force: bool) -> Result<()> {
     let run = list(cwd)
         .into_iter()
         .find(|run| run.id == id)
@@ -487,8 +383,7 @@ pub fn take_output(cwd: &Path, id: &str, limit: u64) -> String {
 }
 
 fn take_output_in(base: &Path, id: &str, limit: u64) -> String {
-    let (log, cut) = read_span(&log_path_in(base, id), 0, limit)
-        .map_or((String::new(), false), |(log, _, cut)| (log, cut));
+    let (log, cut) = read_span(&log_path_in(base, id), limit).unwrap_or_default();
     let output = match outcome_in(base, id) {
         Some(0) | None => log,
         Some(code) => format!("{log}\n[exit status: {code}]"),

@@ -30,12 +30,12 @@ fn tool_start(name: &str, arguments: serde_json::Value) -> elmee_core::AgentEven
 /// say which — a call without a location is a call the editor can only list.
 #[test]
 fn a_tool_call_says_what_kind_it_is_and_where_it_happens() {
-    let read = of(&tool_start("read", json!({ "path": "src/main.rs" }))).unwrap();
-    assert_eq!(read["sessionUpdate"], "tool_call");
-    assert_eq!(read["kind"], "read");
-    assert_eq!(read["status"], "in_progress");
-    assert_eq!(read["locations"][0]["path"], "/work/src/main.rs", "absolute, as the protocol asks");
-    assert_eq!(read["title"], "read src/main.rs");
+    let seen = of(&tool_start("view_image", json!({ "path": "shots/home.png" }))).unwrap();
+    assert_eq!(seen["sessionUpdate"], "tool_call");
+    assert_eq!(seen["kind"], "read");
+    assert_eq!(seen["status"], "in_progress");
+    assert_eq!(seen["locations"][0]["path"], "/work/shots/home.png", "absolute, as the protocol asks");
+    assert_eq!(seen["title"], "view_image shots/home.png");
 
     let patch =
         "*** Begin Patch\n*** Update File: a.rs\n@@\n-old\n+new\n*** Add File: b.rs\n+fresh\n*** End Patch";

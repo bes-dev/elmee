@@ -207,8 +207,7 @@ fn tool_lines(
         Some(_) => ("✔ ".to_owned(), t().success),
     };
     let label = label(name);
-    let (body, language) =
-        output.map_or_else(Default::default, |output| tool_body(name, arguments, output, ok));
+    let body = output.map_or_else(String::new, |output| tool_body(name, arguments, output, ok));
     let rows = body.lines().filter(|line| elmee_core::text::exit_status(line).is_none()).count();
     let note = match (output, exit) {
         (None, _) => String::new(),
@@ -234,7 +233,7 @@ fn tool_lines(
             let single = body.lines().filter(|line| line.starts_with("*** ")).count() == 1;
             let diff: Vec<&str> =
                 body.lines().filter(|line| *line != "@@" && !(single && line.starts_with("*** "))).collect();
-            lines.extend(diff.iter().take(DIFF_PREVIEW_LINES).map(|line| body_line(line, "")));
+            lines.extend(diff.iter().take(DIFF_PREVIEW_LINES).map(|line| body_line(line)));
             if diff.len() > DIFF_PREVIEW_LINES {
                 lines.push(more(diff.len() - DIFF_PREVIEW_LINES));
             }
@@ -248,7 +247,7 @@ fn tool_lines(
     }
     let hidden = said.len().saturating_sub(TOOL_PREVIEW_LINES);
     let shown = if exit.is_some() { &said[hidden..] } else { &said[..said.len() - hidden] };
-    lines.extend(shown.iter().map(|line| body_line(line, language)));
+    lines.extend(shown.iter().map(|line| body_line(line)));
     if hidden > 0 {
         lines.push(more(hidden));
     }
@@ -283,7 +282,7 @@ fn subject(name: &str, arguments: &str, output: Option<&str>, cwd: &Path) -> Spa
     let value: serde_json::Value = serde_json::from_str(arguments).unwrap_or_default();
     let text = |key: &str| value.get(key).and_then(|field| field.as_str());
     match name {
-        "read" | "view_image" | "upload" => text("path").map(|path| linked(path, cwd, muted)),
+        "view_image" | "upload" => text("path").map(|path| linked(path, cwd, muted)),
         "apply_patch" => text("patch").map(|patch| patched(patch, cwd, muted)),
         "ask_user" => Some(Span::styled(answered(&value, output), muted)),
         _ => None,
@@ -363,36 +362,32 @@ fn linked(path: &str, cwd: &Path, style: Style) -> Span {
     span
 }
 
-/// One line of a tool's body: a diff line by its sign, code by its language.
-pub(super) fn body_line(line: &str, language: &'static str) -> Line {
+/// One line of a tool's body, a diff line coloured by its sign.
+pub(super) fn body_line(line: &str) -> Line {
     let mut spans = vec![gutter()];
-    match (language.is_empty(), line.as_bytes().first()) {
-        (true, _) if line.starts_with("*** ") => {
+    match line.as_bytes().first() {
+        _ if line.starts_with("*** ") => {
             spans.push(Span::styled(
                 line.to_owned(),
                 Style::default().fg(t().accent).add_modifier(Modifier::BOLD),
             ));
         }
-        (true, _) if line.starts_with("@@") => {
+        _ if line.starts_with("@@") => {
             spans.push(Span::styled(line.to_owned(), Style::default().fg(t().muted)))
         }
-        (true, Some(b'+')) => spans.push(Span::styled(line.to_owned(), Style::default().fg(t().success))),
-        (true, Some(b'-')) => spans.push(Span::styled(line.to_owned(), Style::default().fg(t().error))),
-        (true, _) => spans.push(Span::raw(line.to_owned())),
-        (false, _) => spans.extend(super::highlight::highlight(line, language)),
+        Some(b'+') => spans.push(Span::styled(line.to_owned(), Style::default().fg(t().success))),
+        Some(b'-') => spans.push(Span::styled(line.to_owned(), Style::default().fg(t().error))),
+        _ => spans.push(Span::raw(line.to_owned())),
     }
     Line::from(spans)
 }
 
-/// What a finished tool card shows, and the language to highlight it with. A
-/// successful patch reports only which files it touched, so the patch is shown
-/// instead — it is already a diff, and the -/+ colouring below is already
-/// looking for one. Everything else shows its output.
-pub(super) fn tool_body(name: &str, arguments: &str, output: &str, ok: bool) -> (String, &'static str) {
-    match patch_body(name, arguments).filter(|_| ok) {
-        Some(patch) => (patch, ""),
-        None => (output.to_owned(), tool_language(name, arguments)),
-    }
+/// What a finished tool card shows. A successful patch reports only which
+/// files it touched, so the patch is shown instead — it is already a diff, and
+/// the -/+ colouring below is already looking for one. Everything else shows
+/// its output.
+pub(super) fn tool_body(name: &str, arguments: &str, output: &str, ok: bool) -> String {
+    patch_body(name, arguments).filter(|_| ok).unwrap_or_else(|| output.to_owned())
 }
 
 /// The patch without its envelope: the file headers and hunks are what a
@@ -409,19 +404,6 @@ fn patch_body(name: &str, arguments: &str) -> Option<String> {
                 .collect::<Vec<_>>()
                 .join("\n")
         })
-}
-
-/// Language for a tool's output: file reads are judged by their extension.
-fn tool_language(name: &str, arguments: &str) -> &'static str {
-    if name != "read" {
-        return "";
-    }
-    serde_json::from_str::<serde_json::Value>(arguments)
-        .ok()
-        .and_then(|value| {
-            value.get("path").and_then(|path| path.as_str()).map(super::highlight::lang_for_path)
-        })
-        .unwrap_or("")
 }
 
 /// Prefer the human-relevant argument (command/path/query) over raw JSON.
@@ -612,8 +594,8 @@ mod tests {
         let answer = r#"{"answers":{"How far?":"This file"}}"#;
         assert_eq!(row("ask_user", question, Some(answer), true), ["✔ ask_user Scope → This file"]);
 
-        let read = row("read", serde_json::json!({ "path": "src/a.rs" }), Some("one\ntwo"), true);
-        assert_eq!(read, ["✔ read src/a.rs  2 lines"]);
+        let seen = row("view_image", serde_json::json!({ "path": "shot.png" }), Some("Image attached"), true);
+        assert_eq!(seen, ["✔ view_image shot.png  1 line"]);
         let here = row("exec", serde_json::json!({ "command": "cd /project/src && ls" }), None, true);
         assert_eq!(here, ["⠋ exec cd ./src && ls"], "the project's own path is not spelled out");
         let server = row("mcp__github__list_issues", serde_json::json!({}), Some("[]"), true);
@@ -633,11 +615,6 @@ mod tests {
         assert!(failed.contains(&"  │ error: it broke".to_owned()), "{failed:?}");
         assert!(!failed.iter().any(|line| line.contains("exit status")), "the marker is not output");
 
-        let followed = "done\n[run 7 finished with exit status 0]";
-        assert_eq!(
-            row("write_run", serde_json::json!({ "id": "7" }), Some(followed), true),
-            ["✔ write_run 7  1 line"]
-        );
         assert_eq!(row("exec", command.clone(), None, true), ["⠋ exec cargo test"]);
         assert_eq!(row("exec", command, Some(""), false), ["■ exec cargo test  stopped"]);
     }

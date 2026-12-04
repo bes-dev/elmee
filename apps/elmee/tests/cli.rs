@@ -372,12 +372,12 @@ fn unknown_arguments_are_refused_and_help_is_not_an_error() {
     );
 
     let restricted = elmee(&home, &work)
-        .args(["--explain-plugins", "--no-session", "-m", "ollama/stub", "--tools", "read"])
+        .args(["--explain-plugins", "--no-session", "-m", "ollama/stub", "--tools", "view_image"])
         .output()
         .expect("elmee explains a restricted composition");
     let restricted_text = String::from_utf8_lossy(&restricted.stdout);
     assert!(restricted.status.success(), "{}", String::from_utf8_lossy(&restricted.stderr));
-    assert!(restricted_text.contains("tool read: tools"), "{restricted_text}");
+    assert!(restricted_text.contains("tool view_image: tools"), "{restricted_text}");
     for forbidden in ["tool exec:", "tool apply_patch:", "tool mcp__"] {
         assert!(!restricted_text.contains(forbidden), "{forbidden} escaped --tools:\n{restricted_text}");
     }
